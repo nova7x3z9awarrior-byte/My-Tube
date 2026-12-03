@@ -53,6 +53,7 @@ final class ShortsShelfDecoration extends RecyclerView.ItemDecoration {
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view,
             @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+        outRect.set(0, 0, 0, 0);
         if (!mVisible) {
             return;
         }
