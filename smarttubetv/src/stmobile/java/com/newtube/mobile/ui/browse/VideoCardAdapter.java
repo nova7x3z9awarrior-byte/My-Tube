@@ -427,6 +427,20 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             return sThumbW;
         }
 
+        private static int thumbWidth(Context context, Video video) {
+            int width = thumbWidth(context);
+            // Shorts are displayed two-up, so decode at half-screen width instead of wasting
+            // memory on full-width thumbnails that are immediately scaled down.
+            return video != null && video.isShorts ? Math.max(1, width / 2) : width;
+        }
+
+        private static int thumbHeight(Context context, Video video) {
+            int width = thumbWidth(context, video);
+            return video != null && video.isShorts
+                    ? Math.round(width * (14.2f / 9f))
+                    : Math.max(1, width * 9 / 16);
+        }
+
         /**
          * The card's primary thumbnail request, without its view-only options (transition, error
          * fallback). NEWTUBE(scroll): shared with {@link com.newtube.mobile.ui.common.FeedThumbnailPreloader}
@@ -436,12 +450,13 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
          */
         public static com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> thumbnailRequest(
                 com.bumptech.glide.RequestManager glide, Context context, Video video) {
-            int w = thumbWidth(context);
+            int w = thumbWidth(context, video);
+            int h = thumbHeight(context, video);
             return glide
                     .load(thumbnailUrl(context, video))
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .format(DecodeFormat.PREFER_RGB_565)
-                    .override(w, sThumbH)
+                    .override(w, h)
                     .centerCrop();
         }
 
