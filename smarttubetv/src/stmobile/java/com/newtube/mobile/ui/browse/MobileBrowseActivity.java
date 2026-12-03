@@ -1000,7 +1000,8 @@ public class MobileBrowseActivity extends MobileActivity
             }
             TextView tab = new TextView(this);
             tab.setTag(sectionId);
-            tab.setText(section.getTitle());
+            tab.setText(sectionId == MediaGroup.TYPE_SUBSCRIPTIONS
+                    ? getString(R.string.mobile_category_subs) : section.getTitle());
             tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
             tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tab.setGravity(Gravity.CENTER);
