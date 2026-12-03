@@ -1217,7 +1217,7 @@ public class MobileBrowseActivity extends MobileActivity
                     float dy = event.getY() - downY;
                     // Intercept only a clearly horizontal gesture, and do it on MOVE so the
                     // tapped card never receives a partial gesture before the category changes.
-                    if (Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    if (Math.abs(dx) > dp(84) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
                         horizontalSwipe = true;
                         return true;
                     }
