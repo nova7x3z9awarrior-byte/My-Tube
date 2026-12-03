@@ -169,6 +169,8 @@ public class MobileBrowseActivity extends MobileActivity
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
     private BottomNavigationView mBottomNav;
+    /** FLOW Home's two-column Shorts shelf, drawn above the first Shorts row. */
+    private ShortsShelfDecoration mShortsShelfDecoration;
     private HorizontalScrollView mCategoryScroll;
     private LinearLayout mCategoryRow;
     private View mCategoryIndicator;
@@ -820,6 +822,7 @@ public class MobileBrowseActivity extends MobileActivity
     private void setupContentGrid() {
         mLayoutManager = new GridLayoutManager(this, computeSpanCount());
         mAdapter = new VideoCardAdapter(this::onVideoClicked, this::onVideoLongClicked);
+        mShortsShelfDecoration = new ShortsShelfDecoration(this);
 
         // Channel rows (rare on Home, possible in some sections) span the whole grid width
         // when landscape/tablet layouts use 2+ columns.
@@ -832,6 +835,7 @@ public class MobileBrowseActivity extends MobileActivity
 
         mContentGrid.setLayoutManager(mLayoutManager);
         mContentGrid.setAdapter(mAdapter);
+        mContentGrid.addItemDecoration(mShortsShelfDecoration);
         // SCROLL-JANK FIX: the grid's own bounds never depend on item content (cards size themselves
         // to the fixed column width), so skip the full requestLayout on every adapter change; and keep
         // more offscreen holders around (default 2) so a fling-back rebinds/redecodes far fewer cards.
@@ -1274,10 +1278,33 @@ public class MobileBrowseActivity extends MobileActivity
         if (itemId == YOU_ITEM_ID) {
             showYouPanel();
         } else {
+            int sectionId = itemId - ITEM_ID_OFFSET;
+            // FLOW's bottom Shorts shortcut opens the vertical player from Home when its
+            // real Shorts shelf has loaded. Other entry points still have the full Shorts grid.
+            if (sectionId == MediaGroup.TYPE_SHORTS && mCurrentSectionId == MediaGroup.TYPE_HOME) {
+                Video firstShort = findFirstHomeShort();
+                if (firstShort != null) {
+                    mSectionFromYou = false;
+                    hideYouPanel();
+                    syncNavHighlight(MediaGroup.TYPE_HOME);
+                    onVideoClicked(firstShort);
+                    return;
+                }
+            }
             mSectionFromYou = false;
             hideYouPanel();
-            onSectionChosen(itemId - ITEM_ID_OFFSET);
+            onSectionChosen(sectionId);
         }
+    }
+
+    @Nullable
+    private Video findFirstHomeShort() {
+        for (Video video : mCurrentVideos) {
+            if (video != null && video.videoId != null && ShortsFilter.isShort(video)) {
+                return video;
+            }
+        }
+        return null;
     }
 
     /** A long way down, jump most of it first: the glide covers the last few rows only. */
@@ -2385,9 +2412,25 @@ public class MobileBrowseActivity extends MobileActivity
         }
     }
 
+    private boolean hasHomeShortsAtTop() {
+        return mCurrentSectionId == MediaGroup.TYPE_HOME
+                && !mCurrentVideos.isEmpty()
+                && mCurrentVideos.get(0) != null
+                && mCurrentVideos.get(0).videoId != null
+                && ShortsFilter.isShort(mCurrentVideos.get(0));
+    }
+
+    private void syncShortsShelfPresentation() {
+        if (mShortsShelfDecoration != null) {
+            mShortsShelfDecoration.setVisible(hasHomeShortsAtTop());
+            mContentGrid.invalidateItemDecorations();
+        }
+        updateGridSpanCount(com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(this));
+    }
+
     private void updateGridSpanCount(int spanCount) {
-        // The dedicated Shorts section uses a compact two-column portrait grid on phones.
-        if (mCurrentSectionId == MediaGroup.TYPE_SHORTS) {
+        // Both the dedicated Shorts section and Home's Shorts shelf need two portrait columns.
+        if (mCurrentSectionId == MediaGroup.TYPE_SHORTS || hasHomeShortsAtTop()) {
             spanCount = Math.max(2, spanCount);
         }
         if (mLayoutManager != null && mLayoutManager.getSpanCount() != spanCount) {
@@ -2552,7 +2595,7 @@ public class MobileBrowseActivity extends MobileActivity
                     }
                     break;
                 case VideoGroup.ACTION_PREPEND:
-                    mCurrentVideos.addAll(0, visibleFeedItems(group.getVideos()));
+                    prependNew(group.getVideos());
                     break;
                 case VideoGroup.ACTION_REMOVE:
                     mCurrentVideos.removeAll(group.getVideos());
@@ -2741,6 +2784,7 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     private void submitGrid() {
+        syncShortsShelfPresentation();
         List<Video> list = new ArrayList<>(mCurrentVideos);
         if (mParkedItemAnimator == null && !mSectionSwapPending) {
             mAdapter.submitList(list);
@@ -2800,33 +2844,94 @@ public class MobileBrowseActivity extends MobileActivity
         if (videos == null) {
             return;
         }
-        // NEWTUBE(perf): membership through a hash set instead of List.contains - every page of a
-        // long feed used to scan the whole grid per new item on the main thread (Video.equals
-        // recomputes both hashCodes per comparison). Same answer: Video.equals is "same hashCode
-        // and same isMix()", so equal videos always share a bucket.
+        List<Video> incoming = visibleFeedItems(videos);
         java.util.Set<Video> present = new java.util.HashSet<>(mCurrentVideos);
-        for (Video video : videos) {
-            if (isVisibleFeedItem(video) && present.add(video)) {
+        if (mCurrentSectionId == MediaGroup.TYPE_HOME) {
+            // Shorts are a distinct, capped shelf at the top of Home; ordinary videos follow it.
+            int insertAt = 0;
+            while (insertAt < mCurrentVideos.size()
+                    && mCurrentVideos.get(insertAt) != null
+                    && ShortsFilter.isShort(mCurrentVideos.get(insertAt))) {
+                insertAt++;
+            }
+            for (Video video : incoming) {
+                if (!present.add(video)) {
+                    continue;
+                }
+                if (ShortsFilter.isShort(video)) {
+                    mCurrentVideos.add(insertAt++, video);
+                } else {
+                    mCurrentVideos.add(video);
+                }
+            }
+            return;
+        }
+        for (Video video : incoming) {
+            if (present.add(video)) {
                 mCurrentVideos.add(video);
             }
         }
     }
 
+    private void prependNew(List<Video> videos) {
+        List<Video> incoming = visibleFeedItems(videos);
+        if (mCurrentSectionId != MediaGroup.TYPE_HOME) {
+            mCurrentVideos.addAll(0, incoming);
+            return;
+        }
+        List<Video> shorts = new ArrayList<>();
+        List<Video> regular = new ArrayList<>();
+        for (Video video : incoming) {
+            (ShortsFilter.isShort(video) ? shorts : regular).add(video);
+        }
+        java.util.Set<Video> present = new java.util.HashSet<>(mCurrentVideos);
+        int insertAt = 0;
+        while (insertAt < mCurrentVideos.size()
+                && mCurrentVideos.get(insertAt) != null
+                && ShortsFilter.isShort(mCurrentVideos.get(insertAt))) {
+            insertAt++;
+        }
+        for (Video video : shorts) {
+            if (present.add(video)) {
+                mCurrentVideos.add(insertAt++, video);
+            }
+        }
+        for (Video video : regular) {
+            if (present.add(video)) {
+                mCurrentVideos.add(insertAt++, video);
+            }
+        }
+    }
+
     /**
-     * Browse sections are video feeds, not discovery results. Shorts stay out of ordinary Home,
-     * Trending and Music feeds; only the dedicated Shorts section accepts real Short videos.
-     * Channel-shaped recommendations are also omitted here so the grid stays focused on videos.
-     * Keep true playlists (which use a similar service shape), and leave channel discovery to Search.
+     * Home keeps its first four real Shorts as a dedicated two-column shelf; the remaining
+     * Home/Trending/Music content stays in the ordinary full-width feed. The dedicated Shorts
+     * section remains available as a fallback when Home has not supplied a Shorts shelf.
      */
     private List<Video> visibleFeedItems(List<Video> videos) {
         List<Video> visible = new ArrayList<>();
         if (videos == null) {
             return visible;
         }
-        for (Video video : videos) {
-            if (isVisibleFeedItem(video)) {
-                visible.add(video);
+        int homeShortCount = 0;
+        if (mCurrentSectionId == MediaGroup.TYPE_HOME) {
+            for (Video existing : mCurrentVideos) {
+                if (existing != null && ShortsFilter.isShort(existing)) {
+                    homeShortCount++;
+                }
             }
+        }
+        for (Video video : videos) {
+            if (!isVisibleFeedItem(video)) {
+                continue;
+            }
+            if (mCurrentSectionId == MediaGroup.TYPE_HOME && ShortsFilter.isShort(video)) {
+                if (video.videoId == null || homeShortCount >= 4) {
+                    continue;
+                }
+                homeShortCount++;
+            }
+            visible.add(video);
         }
         return visible;
     }
@@ -2839,6 +2944,9 @@ public class MobileBrowseActivity extends MobileActivity
         boolean shortVideo = ShortsFilter.isShort(video);
         if (mCurrentSectionId == MediaGroup.TYPE_SHORTS) {
             return video.videoId != null && shortVideo;
+        }
+        if (mCurrentSectionId == MediaGroup.TYPE_HOME) {
+            return !shortVideo || video.videoId != null;
         }
         return !shortVideo;
     }
