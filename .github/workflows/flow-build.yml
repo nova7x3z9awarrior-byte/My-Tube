@@ -1,0 +1,40 @@
+name: FLOW UI build
+
+on:
+  push:
+    branches:
+      - feature/flow-ui-shorts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+
+      - name: Grant Gradle permissions
+        run: chmod +x ./gradlew
+
+      - name: Build Stbeta release APKs
+        run: ./gradlew clean assembleStbetaRelease --stacktrace
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLOW-MyTube-APKs
+          path: smarttubetv/build/outputs/apk/stbeta/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
