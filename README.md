@@ -74,7 +74,7 @@ in light or dark.
 
 #### Less noise
 **SponsorBlock** skips sponsor segments, **DeArrow** swaps clickbait titles and thumbnails,
-and **Return YouTube Dislike** shows estimated dislike counts. There are no Shorts.
+and **Return YouTube Dislike** shows estimated dislike counts. Shorts have a two-column Home shelf, a vertical swipe player, and channel Shorts tabs.
 
 </td>
 <td valign="top">
