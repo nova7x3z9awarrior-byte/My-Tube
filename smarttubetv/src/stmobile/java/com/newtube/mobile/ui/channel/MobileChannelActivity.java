@@ -217,6 +217,7 @@ public class MobileChannelActivity extends MobileActivity
         if (mChannelHeaderName == null) {
             return;
         }
+        Video previousChannel = mChannelHeaderVideo;
         Video channel = mPresenter != null ? mPresenter.getChannel() : null;
         if (channel == null) {
             channel = new Video();
@@ -226,6 +227,9 @@ public class MobileChannelActivity extends MobileActivity
         }
         if (TextUtils.isEmpty(channel.author) && mTitleView != null) {
             channel.author = mTitleView.getText().toString();
+        }
+        if (previousChannel == null || !TextUtils.equals(previousChannel.channelId, channel.channelId)) {
+            mChannelAvatarUrl = null;
         }
         mChannelHeaderVideo = channel;
         mChannelHeaderVideo.isSubscribed = channel.isSubscribed
@@ -290,6 +294,7 @@ public class MobileChannelActivity extends MobileActivity
             url = mChannelHeaderVideo.getCardImageUrl();
         }
         if (TextUtils.isEmpty(url)) {
+            mChannelAvatarUrl = null;
             ChannelAvatars.request(mChannelHeaderVideo);
             mChannelAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
             return;
@@ -319,6 +324,7 @@ public class MobileChannelActivity extends MobileActivity
         mTabs = findViewById(R.id.mobile_channel_tabs);
         mProgressBar = findViewById(R.id.mobile_channel_progress);
         mTitleView = findViewById(R.id.mobile_channel_title);
+        mChannelMore = findViewById(R.id.mobile_channel_more);
         mChannelBanner = findViewById(R.id.mobile_channel_banner);
         mChannelBannerFrame = findViewById(R.id.mobile_channel_banner_frame);
         mChannelAvatar = findViewById(R.id.mobile_channel_avatar);

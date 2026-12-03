@@ -24,7 +24,7 @@
         android:id="@+id/mobile_channel_toolbar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/mobile_title_bar_height"
-        android:background="@color/mobile_flow_background"
+        android:background="@color/mobile_flow_header_background"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -51,6 +51,15 @@
             android:textSize="18sp"
             android:textStyle="bold"
             tools:text="Some Channel" />
+
+        <ImageButton
+            android:id="@+id/mobile_channel_more"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/mobile_player_more"
+            android:padding="12dp"
+            android:src="@drawable/ic_mobile_more_vert" />
 
     </LinearLayout>
 
