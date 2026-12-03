@@ -79,6 +79,7 @@ import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.Motion;
 import com.newtube.mobile.ui.common.SkeletonReveal;
+import com.newtube.mobile.ui.common.ShortsFilter;
 import com.newtube.mobile.ui.update.MobileUpdateActivity;
 import com.newtube.mobile.update.AppUpdates;
 import com.newtube.mobile.ui.playback.MiniPlayerBridge;
@@ -2782,13 +2783,12 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     /**
-     * Browse sections are video feeds, not discovery results. YouTube occasionally injects a
-     * channel-shaped recommendation into Home/Trending; rendering that with the shared search
-     * adapter creates an avatar-only row in the middle of otherwise full-thumbnail cards. NewTube
-     * has no Shorts, so none are shown in any section ({@link ShortsFilter}). Keep true playlists
-     * (which use a similar service shape), and leave channel discovery to Search.
+     * Browse sections are video feeds, not discovery results. Shorts stay out of ordinary Home,
+     * Trending and Music feeds; only the dedicated Shorts section accepts real Short videos.
+     * Channel-shaped recommendations are also omitted here so the grid stays focused on videos.
+     * Keep true playlists (which use a similar service shape), and leave channel discovery to Search.
      */
-    private static List<Video> visibleFeedItems(List<Video> videos) {
+    private List<Video> visibleFeedItems(List<Video> videos) {
         List<Video> visible = new ArrayList<>();
         if (videos == null) {
             return visible;
@@ -2801,10 +2801,16 @@ public class MobileBrowseActivity extends MobileActivity
         return visible;
     }
 
-    private static boolean isVisibleFeedItem(Video video) {
-        return video != null
-                && (!video.isChannel() || video.isPlaylistAsChannel())
-                && !isSearchQueryTile(video);
+    private boolean isVisibleFeedItem(Video video) {
+        if (video == null || (video.isChannel() && !video.isPlaylistAsChannel())
+                || isSearchQueryTile(video)) {
+            return false;
+        }
+        boolean shortVideo = ShortsFilter.isShort(video);
+        if (mCurrentSectionId == MediaGroup.TYPE_SHORTS) {
+            return video.videoId != null && shortVideo;
+        }
+        return !shortVideo;
     }
 
     /**
