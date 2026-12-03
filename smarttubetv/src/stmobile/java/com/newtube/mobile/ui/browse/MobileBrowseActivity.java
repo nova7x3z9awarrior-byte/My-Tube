@@ -285,6 +285,7 @@ public class MobileBrowseActivity extends MobileActivity
         bindViews();
         setupContentGrid();
         setupCategorySwipe();
+        setupShortsShelfHeaderTouch();
         setupCategoryIndicator();
         setupBottomNav();
         setupYouPanel();
@@ -1252,6 +1253,54 @@ public class MobileBrowseActivity extends MobileActivity
         });
     }
 
+    private void setupShortsShelfHeaderTouch() {
+        mContentGrid.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            private boolean headerTouch;
+
+            private boolean isInHeader(android.view.MotionEvent event) {
+                if (!hasHomeShortsAtTop() || mShortsShelfDecoration == null) {
+                    return false;
+                }
+                View first = mLayoutManager.findViewByPosition(0);
+                if (first == null) {
+                    return false;
+                }
+                float bottom = first.getTop();
+                float top = bottom - mShortsShelfDecoration.getHeaderHeight();
+                return event.getY() >= top && event.getY() <= bottom;
+            }
+
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView recyclerView,
+                    @NonNull android.view.MotionEvent event) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    headerTouch = isInHeader(event);
+                    return headerTouch;
+                }
+                return false;
+            }
+
+            @Override
+            public void onTouchEvent(@NonNull RecyclerView recyclerView,
+                    @NonNull android.view.MotionEvent event) {
+                if (!headerTouch) {
+                    return;
+                }
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    if (event.getX() >= recyclerView.getWidth() - dp(58)) {
+                        Video firstShort = findFirstHomeShort();
+                        if (firstShort != null && mPresenter != null) {
+                            mPresenter.onVideoItemLongClicked(firstShort);
+                        }
+                    }
+                    headerTouch = false;
+                } else if (event.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
+                    headerTouch = false;
+                }
+            }
+        });
+    }
+
     private void setupBottomNav() {
         mBottomNav.setOnItemSelectedListener(item -> {
             if (!mSuppressNavCallback) {
@@ -1673,6 +1722,7 @@ public class MobileBrowseActivity extends MobileActivity
         mContentGrid.animate().cancel();
         mContentGrid.setAlpha(1f);
         setSkeletonAvatars(showsChannelAvatars(sectionId));
+        syncShortsShelfPresentation();
         if (switched) {
             // NEWTUBE(motion): another section is a new page, not an edit of the old one. Through
             // the item animator it played as a shuffle (Pixel 9, History -> Home: the old cards
@@ -2998,6 +3048,7 @@ public class MobileBrowseActivity extends MobileActivity
         runOnUiThread(() -> {
             cancelFeedSwap(); // NEWTUBE(feed-swap)
             mCurrentVideos.clear();
+            syncShortsShelfPresentation();
             mAdapter.submitList(new ArrayList<>());
             showReloadSkeleton();
         });
@@ -3079,6 +3130,7 @@ public class MobileBrowseActivity extends MobileActivity
                 mCurrentVideos.addAll(visibleFeedItems(mLastSessionFallback));
                 mLastSessionFallback = null;
                 mAwaitingFreshContent = true;
+                syncShortsShelfPresentation();
                 mAdapter.submitList(new ArrayList<>(mCurrentVideos));
             }
 
@@ -3224,6 +3276,7 @@ public class MobileBrowseActivity extends MobileActivity
             if (mCurrentVideos.isEmpty() && mLastSessionFallback != null) {
                 // No fetch is coming for a section held back behind the skeleton: its cards it is.
                 mCurrentVideos.addAll(visibleFeedItems(mLastSessionFallback));
+                syncShortsShelfPresentation();
                 mAdapter.submitList(new ArrayList<>(mCurrentVideos));
             }
             mLastSessionFallback = null;
