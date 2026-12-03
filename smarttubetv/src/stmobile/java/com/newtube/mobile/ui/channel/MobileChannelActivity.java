@@ -479,6 +479,10 @@ public class MobileChannelActivity extends MobileActivity
     /** Push the active section's videos into the grid. */
     private void showActiveSection(boolean scrollToTop) {
         Section active = mSections.get(mActiveSectionId);
+        boolean shortsTab = active != null && "Shorts".equalsIgnoreCase(active.title != null ? active.title.trim() : "");
+        if (mLayoutManager != null) {
+            mLayoutManager.setSpanCount(shortsTab ? 3 : computeSpanCount());
+        }
         mLastPaginationTriggerCount = -1;
         syncLoadMoreFooter();
         mAdapter.submitList(active != null ? new ArrayList<>(active.videos) : new ArrayList<>());
@@ -575,8 +579,10 @@ public class MobileChannelActivity extends MobileActivity
         super.onConfigurationChanged(newConfig);
 
         if (mLayoutManager != null) {
-            mLayoutManager.setSpanCount(
-                    com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(newConfig));
+            Section active = mSections.get(mActiveSectionId);
+            boolean shortsTab = active != null && "Shorts".equalsIgnoreCase(active.title != null ? active.title.trim() : "");
+            mLayoutManager.setSpanCount(shortsTab ? 3
+                    : com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(newConfig));
         }
     }
 
