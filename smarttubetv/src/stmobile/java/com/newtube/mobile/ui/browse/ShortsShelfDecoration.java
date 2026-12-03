@@ -65,8 +65,10 @@ final class ShortsShelfDecoration extends RecyclerView.ItemDecoration {
         if (position >= 0 && position < Math.max(1, columns)
                 && parent.getAdapter() instanceof VideoCardAdapter) {
             VideoCardAdapter adapter = (VideoCardAdapter) parent.getAdapter();
-            if (position < adapter.getItemCount() && adapter.getItem(position) != null
-                    && adapter.getItem(position).isShorts) {
+            java.util.List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video> items =
+                    adapter.getCurrentList();
+            if (position < items.size() && items.get(position) != null
+                    && items.get(position).isShorts) {
                 outRect.top = mHeaderHeight;
             }
         }
