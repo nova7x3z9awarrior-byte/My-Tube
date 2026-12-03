@@ -60,6 +60,42 @@
                 android:visibility="gone"
                 tools:text="12:34" />
 
+            <View
+                android:id="@+id/video_shorts_scrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_shorts_card_scrim"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/video_shorts_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="52dp"
+                android:layout_marginBottom="12dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="A short video title" />
+
+            <ImageButton
+                android:id="@+id/video_shorts_overflow"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/mobile_player_more"
+                android:padding="8dp"
+                android:src="@drawable/ic_mobile_more_horiz"
+                android:tint="@android:color/white"
+                android:visibility="gone" />
+
             <ProgressBar
                 android:id="@+id/video_watch_progress"
                 style="?android:attr/progressBarStyleHorizontal"

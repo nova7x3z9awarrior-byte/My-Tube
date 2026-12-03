@@ -224,7 +224,11 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private final TextView mTitle;
         private final TextView mMeta;
         private final View mOverflow;
-        private final ImageView mAvatar; // null on layouts without one
+        private final TextView mShortsTitle;
+        private final View mShortsScrim;
+        private final ImageView mShortsOverflow;
+        private final ImageView mAvatar;
+        private boolean mHasLongClickListener; // null on layouts without one
         private Video mVideo;
         private String mBoundThumbUrl;
         private String mBoundAvatarUrl;
@@ -239,7 +243,15 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mTitle = itemView.findViewById(R.id.video_title);
             mMeta = itemView.findViewById(R.id.video_meta);
             mOverflow = itemView.findViewById(R.id.video_overflow);
+            mShortsTitle = itemView.findViewById(R.id.video_shorts_title);
+            mShortsScrim = itemView.findViewById(R.id.video_shorts_scrim);
+            mShortsOverflow = itemView.findViewById(R.id.video_shorts_overflow);
             mAvatar = itemView.findViewById(R.id.video_channel_avatar);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setOnClickListener(v -> {
+                    if (mOverflow != null) mOverflow.performClick();
+                });
+            }
 
             itemView.setOnClickListener(v -> {
                 if (mVideo != null && clickListener != null) {
@@ -262,8 +274,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
 
             // ⋮ = the exact long-press context menu, just discoverable (Not interested, Open
             // channel, playlists...). Hidden when the host screen has no menu wired.
+            mHasLongClickListener = longClickListener != null;
             if (mOverflow != null) {
-                mOverflow.setVisibility(longClickListener == null ? View.GONE : View.VISIBLE);
+                mOverflow.setVisibility(longClickListener == null || video.isShorts ? View.GONE : View.VISIBLE);
                 mOverflow.setOnClickListener(v -> {
                     if (mVideo != null && longClickListener != null) {
                         longClickListener.onVideoLongClick(mVideo);
@@ -276,6 +289,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             }
 
             bindThumbnailAspectRatio(video);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setVisibility(video.isShorts && mHasLongClickListener ? View.VISIBLE : View.GONE);
+                if (mOverflow != null) mShortsOverflow.setContentDescription(mOverflow.getContentDescription());
+            }
             mTitle.setText(video.getTitle());
 
             // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
@@ -300,6 +317,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             Context context = itemView.getContext();
 
             bindThumbnailAspectRatio(video);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setVisibility(video.isShorts && mHasLongClickListener ? View.VISIBLE : View.GONE);
+                if (mOverflow != null) mShortsOverflow.setContentDescription(mOverflow.getContentDescription());
+            }
             mTitle.setText(video.getTitle());
             CharSequence meta = video.getSecondTitle();
             mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
@@ -318,15 +339,28 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             ViewGroup.LayoutParams raw = mThumbnailFrame.getLayoutParams();
             if (raw instanceof ConstraintLayout.LayoutParams) {
                 ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) raw;
-                String ratio = video.isShorts ? "9:14" : "16:9";
+                String ratio = video.isShorts ? "9:14.2" : "16:9";
                 if (!ratio.equals(params.dimensionRatio)) {
                     params.dimensionRatio = ratio;
                     mThumbnailFrame.setLayoutParams(params);
                 }
             }
+            if (mShortsTitle != null) {
+                mShortsTitle.setText(video.getTitle());
+                mShortsTitle.setVisibility(video.isShorts ? View.VISIBLE : View.GONE);
+            }
+            if (mShortsScrim != null) {
+                mShortsScrim.setVisibility(video.isShorts ? View.VISIBLE : View.GONE);
+            }
+            mTitle.setVisibility(video.isShorts ? View.GONE : View.VISIBLE);
+            mMeta.setVisibility(video.isShorts ? View.GONE : View.VISIBLE);
         }
 
         private void bindBadge(Context context, Video video) {
+            if (video.isShorts) {
+                mBadge.setVisibility(View.GONE);
+                return;
+            }
             String badgeText;
             if (video.hasNewContent) {
                 badgeText = context.getString(R.string.badge_new_content);
@@ -358,6 +392,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
 
         private void bindProgress(Video video) {
+            if (video.isShorts) {
+                mWatchProgress.setVisibility(View.GONE);
+                return;
+            }
             // Count progress that's very close to zero (e.g. user closed the video immediately).
             int progress = video.percentWatched > 0 && video.percentWatched < 1 ? 1 : Math.round(video.percentWatched);
 
@@ -474,7 +512,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                 return;
             }
             Video video = mVideo;
-            if (onChannelClick == null || video == null || !hasChannelAvatar(video)) {
+            if (onChannelClick == null || video == null || video.isShorts || !hasChannelAvatar(video)) {
                 if (mAvatar.getVisibility() != View.GONE) {
                     mAvatar.setVisibility(View.GONE);
                     Glide.with(itemView.getContext().getApplicationContext()).clear(mAvatar);
