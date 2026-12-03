@@ -990,7 +990,7 @@ public class MobileBrowseActivity extends MobileActivity
                         return;
                     }
                 }
-                MobileSnackbar.show(mContentGrid, getString(R.string.mobile_section_unavailable));
+                // A category may be disabled in the user's section settings; leave the current feed intact.
             });
         }
         updateCategoryChips(MediaGroup.TYPE_HOME, false);
