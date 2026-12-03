@@ -1196,25 +1196,54 @@ public class MobileBrowseActivity extends MobileActivity
         mContentGrid.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
             private float downX;
             private float downY;
+            private boolean horizontalSwipe;
 
             @Override
             public boolean onInterceptTouchEvent(@NonNull RecyclerView recyclerView,
                     @NonNull android.view.MotionEvent event) {
-                if (!isCategorySection(mCurrentSectionId) || mYouShowing) return false;
-                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    downX = event.getX();
-                    downY = event.getY();
+                if (!isCategorySection(mCurrentSectionId) || mYouShowing) {
+                    horizontalSwipe = false;
                     return false;
                 }
-                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    horizontalSwipe = false;
+                    return false;
+                }
+                if (action == android.view.MotionEvent.ACTION_MOVE) {
                     float dx = event.getX() - downX;
                     float dy = event.getY() - downY;
-                    if (Math.abs(dx) > dp(84) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
-                        switchCategoryBySwipe(dx < 0 ? 1 : -1);
+                    // Intercept only a clearly horizontal gesture, and do it on MOVE so the
+                    // tapped card never receives a partial gesture before the category changes.
+                    if (Math.abs(dx) > dp(12) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                        horizontalSwipe = true;
                         return true;
                     }
                 }
+                if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                    horizontalSwipe = false;
+                }
                 return false;
+            }
+
+            @Override
+            public void onTouchEvent(@NonNull RecyclerView recyclerView,
+                    @NonNull android.view.MotionEvent event) {
+                if (!horizontalSwipe) {
+                    return;
+                }
+                int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_UP) {
+                    float dx = event.getX() - downX;
+                    if (Math.abs(dx) > dp(84)) {
+                        switchCategoryBySwipe(dx < 0 ? 1 : -1);
+                    }
+                    horizontalSwipe = false;
+                } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                    horizontalSwipe = false;
+                }
             }
         });
     }
