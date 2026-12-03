@@ -40,6 +40,10 @@ final class ShortsShelfDecoration extends RecyclerView.ItemDecoration {
         mDots.setStrokeWidth(Math.max(1f, density));
     }
 
+    int getHeaderHeight() {
+        return mHeaderHeight;
+    }
+
     void setVisible(boolean visible) {
         if (mVisible != visible) {
             mVisible = visible;
