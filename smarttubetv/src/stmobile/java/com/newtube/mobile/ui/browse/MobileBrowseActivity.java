@@ -69,7 +69,6 @@ import com.newtube.mobile.ui.common.FrameGate;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.Motion;
-import com.newtube.mobile.ui.common.ShortsFilter;
 import com.newtube.mobile.ui.common.SkeletonReveal;
 import com.newtube.mobile.ui.update.MobileUpdateActivity;
 import com.newtube.mobile.update.AppUpdates;
@@ -132,13 +131,13 @@ public class MobileBrowseActivity extends MobileActivity
     private static final int[] PREFERRED_SECTION_IDS = {
             MediaGroup.TYPE_HOME,
             MediaGroup.TYPE_SUBSCRIPTIONS,
-            MediaGroup.TYPE_HISTORY,
+            MediaGroup.TYPE_SHORTS,
             VideoDownloads.SECTION_ID,
     };
     private static final int[] PREFERRED_SECTION_TITLE_RES = {
             R.string.header_home,
             R.string.header_subscriptions,
-            R.string.header_history,
+            R.string.header_shorts,
             R.string.header_downloads,
     };
 
@@ -1071,8 +1070,7 @@ public class MobileBrowseActivity extends MobileActivity
         for (BrowseSection section : mSections) {
             if (!section.isEnabled()
                     || navSections.contains(section)
-                    || section.getId() == MediaGroup.TYPE_SETTINGS
-                    || section.getId() == MediaGroup.TYPE_SHORTS) {
+                    || section.getId() == MediaGroup.TYPE_SETTINGS) {
                 continue;
             }
             // NEWTUBE(menu): channels/playlists pinned from a card menu ("Pin to You") carry the
@@ -1273,6 +1271,7 @@ public class MobileBrowseActivity extends MobileActivity
 
         boolean switched = mCurrentSectionId != sectionId;
         mCurrentSectionId = sectionId;
+        updateGridSpanCount(computeSpanCount());
         paintCachedSnapshot(sectionId, switched);
         syncNavHighlight(sectionId);
 
@@ -1786,6 +1785,8 @@ public class MobileBrowseActivity extends MobileActivity
                 return R.drawable.ic_nav_subscriptions;
             case MediaGroup.TYPE_HISTORY:
                 return R.drawable.ic_nav_history;
+            case MediaGroup.TYPE_SHORTS:
+                return R.drawable.icon_shorts;
             case VideoDownloads.SECTION_ID:
                 return R.drawable.ic_nav_downloads;
             default:
@@ -2054,6 +2055,10 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     private void updateGridSpanCount(int spanCount) {
+        // The dedicated Shorts section uses a compact two-column portrait grid on phones.
+        if (mCurrentSectionId == MediaGroup.TYPE_SHORTS) {
+            spanCount = Math.max(2, spanCount);
+        }
         if (mLayoutManager != null && mLayoutManager.getSpanCount() != spanCount) {
             mLayoutManager.setSpanCount(spanCount);
         }
@@ -2498,7 +2503,6 @@ public class MobileBrowseActivity extends MobileActivity
 
     private static boolean isVisibleFeedItem(Video video) {
         return video != null
-                && !ShortsFilter.isShort(video)
                 && (!video.isChannel() || video.isPlaylistAsChannel())
                 && !isSearchQueryTile(video);
     }

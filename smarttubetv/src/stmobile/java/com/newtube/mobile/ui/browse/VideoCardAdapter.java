@@ -12,6 +12,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
@@ -274,6 +275,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                         : context.getString(R.string.mobile_player_more));
             }
 
+            bindThumbnailAspectRatio(video);
             mTitle.setText(video.getTitle());
 
             // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
@@ -297,6 +299,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mVideo = video;
             Context context = itemView.getContext();
 
+            bindThumbnailAspectRatio(video);
             mTitle.setText(video.getTitle());
             CharSequence meta = video.getSecondTitle();
             mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
@@ -308,6 +311,18 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             String thumbnailUrl = thumbnailUrl(context, video);
             if (thumbnailUrl == null ? mBoundThumbUrl != null : !thumbnailUrl.equals(mBoundThumbUrl)) {
                 bindThumbnail(context, video);
+            }
+        }
+
+        private void bindThumbnailAspectRatio(Video video) {
+            ViewGroup.LayoutParams raw = mThumbnailFrame.getLayoutParams();
+            if (raw instanceof ConstraintLayout.LayoutParams) {
+                ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) raw;
+                String ratio = video.isShorts ? "9:14" : "16:9";
+                if (!ratio.equals(params.dimensionRatio)) {
+                    params.dimensionRatio = ratio;
+                    mThumbnailFrame.setLayoutParams(params);
+                }
             }
         }
 

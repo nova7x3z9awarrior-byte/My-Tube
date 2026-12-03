@@ -387,7 +387,12 @@ public class MobileChannelActivity extends MobileActivity
     }
 
     private int computeSpanCount() {
-        return com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(this);
+        int count = com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(this);
+        Section active = mSections.get(mActiveSectionId);
+        boolean shorts = active != null && (
+                getString(R.string.header_shorts).equalsIgnoreCase(active.title == null ? "" : active.title)
+                        || (!active.videos.isEmpty() && active.videos.get(0) != null && active.videos.get(0).isShorts));
+        return shorts ? Math.max(2, count) : count;
     }
 
     /** Sync the TabLayout with the current sections (delivery order), keeping the selection. */
@@ -431,6 +436,9 @@ public class MobileChannelActivity extends MobileActivity
     /** Push the active section's videos into the grid. */
     private void showActiveSection(boolean scrollToTop) {
         Section active = mSections.get(mActiveSectionId);
+        if (mLayoutManager != null) {
+            mLayoutManager.setSpanCount(computeSpanCount());
+        }
         mLastPaginationTriggerCount = -1;
         syncLoadMoreFooter();
         mAdapter.submitList(active != null ? new ArrayList<>(active.videos) : new ArrayList<>());
@@ -546,11 +554,9 @@ public class MobileChannelActivity extends MobileActivity
             int id = group.getId();
             Section section = mSections.get(id);
             boolean isNewSection = section == null;
-            List<Video> shown = ShortsFilter.withoutShorts(group.getVideos()); // NEWTUBE(shorts)
+            List<Video> shown = group.getVideos();
             boolean content = group.getAction() != VideoGroup.ACTION_REMOVE && group.getAction() != VideoGroup.ACTION_SYNC;
-            int shortsDropped = (group.getVideos() != null ? group.getVideos().size() : 0)
-                    - (shown != null ? shown.size() : 0);
-            mShortsEmptied |= content && shortsDropped > 0;
+            int shortsDropped = 0;
             // ...and no Shorts tab: the channel's Shorts section (emptied here, or already by the
             // service under a stored "Hide shorts from a channel") never becomes a tab. Any other
             // section keeps its tab while it has more to load, even if this page was all Shorts
