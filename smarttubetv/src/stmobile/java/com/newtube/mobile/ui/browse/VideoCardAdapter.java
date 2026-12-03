@@ -456,7 +456,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             String thumbnailUrl = thumbnailUrl(context, video);
             mBoundThumbUrl = thumbnailUrl;
 
-            int w = thumbWidth(context);
+            int w = thumbWidth(context, video);
+            int h = thumbHeight(context, video);
             com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> request =
                     thumbnailRequest(Glide.with(context), context, video)
                     // Network loads fade in over the placeholder-colored card instead of popping;
@@ -476,7 +477,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                 request = request.error(Glide.with(context)
                         .load(fallbackUrl)
                         .format(DecodeFormat.PREFER_RGB_565)
-                        .override(w, sThumbH)
+                        .override(w, h)
                         .centerCrop());
             }
 
