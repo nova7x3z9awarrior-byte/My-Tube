@@ -61,8 +61,13 @@ final class ShortsShelfDecoration extends RecyclerView.ItemDecoration {
         int columns = manager instanceof GridLayoutManager
                 ? ((GridLayoutManager) manager).getSpanCount() : 1;
         // Apply the same top inset to every item in row one, so its two Shorts cards stay aligned.
-        if (position >= 0 && position < Math.max(1, columns)) {
-            outRect.top = mHeaderHeight;
+        if (position >= 0 && position < Math.max(1, columns)
+                && parent.getAdapter() instanceof VideoCardAdapter) {
+            VideoCardAdapter adapter = (VideoCardAdapter) parent.getAdapter();
+            if (position < adapter.getItemCount() && adapter.getItem(position) != null
+                    && adapter.getItem(position).isShorts) {
+                outRect.top = mHeaderHeight;
+            }
         }
     }
 
