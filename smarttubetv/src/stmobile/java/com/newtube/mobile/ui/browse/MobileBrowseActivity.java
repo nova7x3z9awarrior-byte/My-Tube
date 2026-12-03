@@ -2971,6 +2971,8 @@ public class MobileBrowseActivity extends MobileActivity
                 }
             }
         }
+        List<Video> homeShorts = new ArrayList<>();
+        List<Video> regular = new ArrayList<>();
         for (Video video : videos) {
             if (!isVisibleFeedItem(video)) {
                 continue;
@@ -2980,9 +2982,15 @@ public class MobileBrowseActivity extends MobileActivity
                     continue;
                 }
                 homeShortCount++;
+                homeShorts.add(video);
+            } else {
+                regular.add(video);
             }
-            visible.add(video);
         }
+        if (mCurrentSectionId == MediaGroup.TYPE_HOME) {
+            visible.addAll(homeShorts);
+        }
+        visible.addAll(regular);
         return visible;
     }
 
