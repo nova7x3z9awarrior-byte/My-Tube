@@ -716,8 +716,8 @@ public class MobileChannelActivity extends MobileActivity
         super.onConfigurationChanged(newConfig);
 
         if (mLayoutManager != null) {
-            mLayoutManager.setSpanCount(
-                    com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(newConfig));
+            // Keep the Shorts two-column minimum when the device rotates back to portrait.
+            mLayoutManager.setSpanCount(computeSpanCount());
         }
     }
 
