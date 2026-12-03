@@ -64,6 +64,15 @@
             android:padding="12dp"
             android:src="@drawable/ic_mobile_more_vert" />
 
+        <ImageButton
+            android:id="@+id/mobile_channel_more"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/mobile_player_more"
+            android:padding="12dp"
+            android:src="@drawable/ic_mobile_more_vert" />
+
     </LinearLayout>
 
     <!-- FLOW channel identity block. Banner/avatar are shown only when the channel data
