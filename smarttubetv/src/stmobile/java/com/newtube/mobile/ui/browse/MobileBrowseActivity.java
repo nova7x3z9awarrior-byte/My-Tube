@@ -1875,7 +1875,7 @@ public class MobileBrowseActivity extends MobileActivity
         // Home may have been paused while the player crossed landscape/PiP configurations. Those
         // callbacks can arrive while DisplayMetrics still describe the player window, so always
         // reconcile the retained GridLayoutManager against Home's current configuration on resume.
-        updateGridSpanCount(computeSpanCount());
+        updateGridSpanCount(mCurrentSectionId == MediaGroup.TYPE_SHORTS ? 2 : computeSpanCount());
     }
 
     /**
@@ -2009,7 +2009,8 @@ public class MobileBrowseActivity extends MobileActivity
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
-        updateGridSpanCount(com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(newConfig));
+        updateGridSpanCount(mCurrentSectionId == MediaGroup.TYPE_SHORTS ? 2
+                : com.newtube.mobile.ui.common.MobileGrid.computeSpanCount(newConfig));
     }
 
     // NEWTUBE(ui-mode): a recreated Browse (any config change the manifest doesn't absorb, or
