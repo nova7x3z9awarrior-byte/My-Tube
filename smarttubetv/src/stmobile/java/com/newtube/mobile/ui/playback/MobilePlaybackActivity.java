@@ -8477,6 +8477,8 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         if (mWatchLikeCount != null) mShortsLikeCount.setText(mWatchLikeCount.getText());
         if (mWatchCommentsCount != null) mShortsCommentsCount.setText(mWatchCommentsCount.getText());
+        if (mWatchTitle != null) mShortsTitle.setText(mWatchTitle.getText());
+        if (mWatchChannelName != null) mShortsChannel.setText(mWatchChannelName.getText());
         if (mWatchCommentsEntry != null) {
             mShortsCommentsButton.setVisibility(
                     mWatchCommentsEntry.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);

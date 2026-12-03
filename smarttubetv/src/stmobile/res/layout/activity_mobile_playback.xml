@@ -351,6 +351,12 @@
                 android:paddingBottom="28dp"
                 android:visibility="gone">
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_gravity="bottom"
+                    android:background="@drawable/mobile_player_bottom_scrim" />
+
                 <LinearLayout
                     android:id="@+id/mobile_shorts_channel_tap"
                     android:layout_width="match_parent"
@@ -380,7 +386,7 @@
                         android:textColor="@android:color/white"
                         android:textSize="14sp"
                         android:textStyle="bold"
-                        tools:text="@creator" />
+                        tools:text="Creator name" />
 
                 </LinearLayout>
 
