@@ -2,7 +2,7 @@ name: FLOW UI integration build
 
 on:
   push:
-    branches: [ "flow-ui-integration" ]
+    branches: [ "main", "flow-ui-integration" ]
   workflow_dispatch:
 
 permissions:
