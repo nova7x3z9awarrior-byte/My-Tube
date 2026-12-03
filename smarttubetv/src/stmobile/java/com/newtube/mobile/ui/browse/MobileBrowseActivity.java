@@ -131,14 +131,14 @@ public class MobileBrowseActivity extends MobileActivity
      */
     private static final int[] PREFERRED_SECTION_IDS = {
             MediaGroup.TYPE_HOME,
+            MediaGroup.TYPE_SHORTS,
             MediaGroup.TYPE_SUBSCRIPTIONS,
-            MediaGroup.TYPE_HISTORY,
             VideoDownloads.SECTION_ID,
     };
     private static final int[] PREFERRED_SECTION_TITLE_RES = {
             R.string.header_home,
+            R.string.header_shorts,
             R.string.header_subscriptions,
-            R.string.header_history,
             R.string.header_downloads,
     };
 
@@ -1782,6 +1782,8 @@ public class MobileBrowseActivity extends MobileActivity
         switch (sectionId) {
             case MediaGroup.TYPE_HOME:
                 return R.drawable.ic_nav_home;
+            case MediaGroup.TYPE_SHORTS:
+                return R.drawable.icon_shorts;
             case MediaGroup.TYPE_SUBSCRIPTIONS:
                 return R.drawable.ic_nav_subscriptions;
             case MediaGroup.TYPE_HISTORY:
@@ -2483,7 +2485,7 @@ public class MobileBrowseActivity extends MobileActivity
      * has no Shorts, so none are shown in any section ({@link ShortsFilter}). Keep true playlists
      * (which use a similar service shape), and leave channel discovery to Search.
      */
-    private static List<Video> visibleFeedItems(List<Video> videos) {
+    private List<Video> visibleFeedItems(List<Video> videos) {
         List<Video> visible = new ArrayList<>();
         if (videos == null) {
             return visible;
@@ -2496,9 +2498,15 @@ public class MobileBrowseActivity extends MobileActivity
         return visible;
     }
 
-    private static boolean isVisibleFeedItem(Video video) {
-        return video != null
-                && !ShortsFilter.isShort(video)
+    private boolean isVisibleFeedItem(Video video) {
+        if (video == null) {
+            return false;
+        }
+        // The dedicated Shorts section uses BrowsePresenter's real getShortsObserve() feed.
+        // Shorts stay excluded from every other feed so they are never duplicated in Home,
+        // Trending, Subscriptions, or History.
+        boolean shortsSection = mCurrentSectionId == MediaGroup.TYPE_SHORTS;
+        return (shortsSection ? ShortsFilter.isShort(video) : !ShortsFilter.isShort(video))
                 && (!video.isChannel() || video.isPlaylistAsChannel())
                 && !isSearchQueryTile(video);
     }
