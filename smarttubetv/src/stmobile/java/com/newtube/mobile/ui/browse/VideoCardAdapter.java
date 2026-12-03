@@ -12,6 +12,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
@@ -223,7 +224,11 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private final TextView mTitle;
         private final TextView mMeta;
         private final View mOverflow;
-        private final ImageView mAvatar; // null on layouts without one
+        private final TextView mShortsTitle;
+        private final View mShortsScrim;
+        private final ImageView mShortsOverflow;
+        private final ImageView mAvatar;
+        private boolean mHasLongClickListener; // null on layouts without one
         private Video mVideo;
         private String mBoundThumbUrl;
         private String mBoundAvatarUrl;
@@ -238,7 +243,15 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mTitle = itemView.findViewById(R.id.video_title);
             mMeta = itemView.findViewById(R.id.video_meta);
             mOverflow = itemView.findViewById(R.id.video_overflow);
+            mShortsTitle = itemView.findViewById(R.id.video_shorts_title);
+            mShortsScrim = itemView.findViewById(R.id.video_shorts_scrim);
+            mShortsOverflow = itemView.findViewById(R.id.video_shorts_overflow);
             mAvatar = itemView.findViewById(R.id.video_channel_avatar);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setOnClickListener(v -> {
+                    if (mOverflow != null) mOverflow.performClick();
+                });
+            }
 
             itemView.setOnClickListener(v -> {
                 if (mVideo != null && clickListener != null) {
@@ -261,8 +274,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
 
             // ⋮ = the exact long-press context menu, just discoverable (Not interested, Open
             // channel, playlists...). Hidden when the host screen has no menu wired.
+            mHasLongClickListener = longClickListener != null;
             if (mOverflow != null) {
-                mOverflow.setVisibility(longClickListener == null ? View.GONE : View.VISIBLE);
+                mOverflow.setVisibility(longClickListener == null || video.isShorts ? View.GONE : View.VISIBLE);
                 mOverflow.setOnClickListener(v -> {
                     if (mVideo != null && longClickListener != null) {
                         longClickListener.onVideoLongClick(mVideo);
@@ -274,6 +288,11 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                         : context.getString(R.string.mobile_player_more));
             }
 
+            bindThumbnailAspectRatio(video);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setVisibility(video.isShorts && mHasLongClickListener ? View.VISIBLE : View.GONE);
+                if (mOverflow != null) mShortsOverflow.setContentDescription(mOverflow.getContentDescription());
+            }
             mTitle.setText(video.getTitle());
 
             // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
@@ -297,6 +316,11 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mVideo = video;
             Context context = itemView.getContext();
 
+            bindThumbnailAspectRatio(video);
+            if (mShortsOverflow != null) {
+                mShortsOverflow.setVisibility(video.isShorts && mHasLongClickListener ? View.VISIBLE : View.GONE);
+                if (mOverflow != null) mShortsOverflow.setContentDescription(mOverflow.getContentDescription());
+            }
             mTitle.setText(video.getTitle());
             CharSequence meta = video.getSecondTitle();
             mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
@@ -311,7 +335,32 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             }
         }
 
+        private void bindThumbnailAspectRatio(Video video) {
+            ViewGroup.LayoutParams raw = mThumbnailFrame.getLayoutParams();
+            if (raw instanceof ConstraintLayout.LayoutParams) {
+                ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) raw;
+                String ratio = video.isShorts ? "9:14.2" : "16:9";
+                if (!ratio.equals(params.dimensionRatio)) {
+                    params.dimensionRatio = ratio;
+                    mThumbnailFrame.setLayoutParams(params);
+                }
+            }
+            if (mShortsTitle != null) {
+                mShortsTitle.setText(video.getTitle());
+                mShortsTitle.setVisibility(video.isShorts ? View.VISIBLE : View.GONE);
+            }
+            if (mShortsScrim != null) {
+                mShortsScrim.setVisibility(video.isShorts ? View.VISIBLE : View.GONE);
+            }
+            mTitle.setVisibility(video.isShorts ? View.GONE : View.VISIBLE);
+            mMeta.setVisibility(video.isShorts ? View.GONE : View.VISIBLE);
+        }
+
         private void bindBadge(Context context, Video video) {
+            if (video.isShorts) {
+                mBadge.setVisibility(View.GONE);
+                return;
+            }
             String badgeText;
             if (video.hasNewContent) {
                 badgeText = context.getString(R.string.badge_new_content);
@@ -343,6 +392,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
 
         private void bindProgress(Video video) {
+            if (video.isShorts) {
+                mWatchProgress.setVisibility(View.GONE);
+                return;
+            }
             // Count progress that's very close to zero (e.g. user closed the video immediately).
             int progress = video.percentWatched > 0 && video.percentWatched < 1 ? 1 : Math.round(video.percentWatched);
 
@@ -374,6 +427,20 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             return sThumbW;
         }
 
+        private static int thumbWidth(Context context, Video video) {
+            int width = thumbWidth(context);
+            // Shorts are displayed two-up, so decode at half-screen width instead of wasting
+            // memory on full-width thumbnails that are immediately scaled down.
+            return video != null && video.isShorts ? Math.max(1, width / 2) : width;
+        }
+
+        private static int thumbHeight(Context context, Video video) {
+            int width = thumbWidth(context, video);
+            return video != null && video.isShorts
+                    ? Math.round(width * (14.2f / 9f))
+                    : Math.max(1, width * 9 / 16);
+        }
+
         /**
          * The card's primary thumbnail request, without its view-only options (transition, error
          * fallback). NEWTUBE(scroll): shared with {@link com.newtube.mobile.ui.common.FeedThumbnailPreloader}
@@ -383,12 +450,13 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
          */
         public static com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> thumbnailRequest(
                 com.bumptech.glide.RequestManager glide, Context context, Video video) {
-            int w = thumbWidth(context);
+            int w = thumbWidth(context, video);
+            int h = thumbHeight(context, video);
             return glide
                     .load(thumbnailUrl(context, video))
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .format(DecodeFormat.PREFER_RGB_565)
-                    .override(w, sThumbH)
+                    .override(w, h)
                     .centerCrop();
         }
 
@@ -403,7 +471,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             String thumbnailUrl = thumbnailUrl(context, video);
             mBoundThumbUrl = thumbnailUrl;
 
-            int w = thumbWidth(context);
+            int w = thumbWidth(context, video);
+            int h = thumbHeight(context, video);
             com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> request =
                     thumbnailRequest(Glide.with(context), context, video)
                     // Network loads fade in over the placeholder-colored card instead of popping;
@@ -423,7 +492,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                 request = request.error(Glide.with(context)
                         .load(fallbackUrl)
                         .format(DecodeFormat.PREFER_RGB_565)
-                        .override(w, sThumbH)
+                        .override(w, h)
                         .centerCrop());
             }
 
@@ -459,7 +528,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                 return;
             }
             Video video = mVideo;
-            if (onChannelClick == null || video == null || !hasChannelAvatar(video)) {
+            if (onChannelClick == null || video == null || video.isShorts || !hasChannelAvatar(video)) {
                 if (mAvatar.getVisibility() != View.GONE) {
                     mAvatar.setVisibility(View.GONE);
                     Glide.with(itemView.getContext().getApplicationContext()).clear(mAvatar);

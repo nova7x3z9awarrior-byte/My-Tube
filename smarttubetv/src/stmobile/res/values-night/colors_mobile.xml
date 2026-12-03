@@ -35,4 +35,17 @@
     <color name="dialog_text_color">#a1a1a6</color>
     <color name="dialog_hint_color">#33FFFFFF</color>
     <color name="dialog_proxy_hint_color">#80FFFFFF</color>
+    <color name="mobile_flow_background">#101010</color>
+    <color name="mobile_flow_header_background">#0F0F0F</color>
+    <color name="mobile_flow_category_text">#FFFFFF</color>
+    <color name="mobile_flow_category_text_secondary">#CCFFFFFF</color>
+    <color name="mobile_flow_chip_outer_start">#61FFFFFF</color>
+    <color name="mobile_flow_chip_outer_mid">#51C47078</color>
+    <color name="mobile_flow_chip_outer_end">#29FFFFFF</color>
+    <color name="mobile_flow_chip_inner_start">#D24E2B30</color>
+    <color name="mobile_flow_chip_inner_mid">#E62C2528</color>
+    <color name="mobile_flow_chip_inner_end">#F2222224</color>
+    <color name="mobile_flow_glow_start">#6B84303A</color>
+    <color name="mobile_flow_glow_mid">#6B281619</color>
+    <color name="mobile_flow_glow_end">#000F0F0F</color>
 </resources>

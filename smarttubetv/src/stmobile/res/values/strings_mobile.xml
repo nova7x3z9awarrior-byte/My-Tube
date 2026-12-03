@@ -152,8 +152,14 @@
          Releases / Playlists tabs), so it does not read "Videos" twice. -->
     <string name="mobile_channel_tab_more">More</string>
 
-    <!-- Bottom-nav "You" tab (account + extra sections + settings) -->
+    <!-- Bottom-nav profile tab (account + extra sections + settings) -->
     <string name="mobile_nav_you">You</string>
+    <string name="mobile_nav_profile">Profile</string>
+    <string name="mobile_channel_subscribe">Subscribe</string>
+    <string name="mobile_channel_subscribed">Subscribed</string>
+    <string name="mobile_channel_subscribers">%1$s subscribers</string>
+    <string name="mobile_channel_search_title">Search this channel</string>
+    <string name="mobile_channel_search_hint">Search in channel</string>
     <!-- You-tab group label over the discovery feeds (Music, Gaming, News, ...). -->
     <string name="mobile_you_explore">Explore</string>
 
@@ -472,4 +478,6 @@
     <!-- Experimental SABR playback (was strings_sabr.xml) -->
     <string name="sabr_vod_option">Prefer SABR even when links work (experimental; next VOD)</string>
     <string name="sabr_vod_stopped">Experimental SABR playback stopped. Tap play to retry, or disable SABR in Settings.</string>
+    <string name="mobile_brand_name">FLOW</string>
+    <string name="mobile_category_subs">Subs</string>
 </resources>

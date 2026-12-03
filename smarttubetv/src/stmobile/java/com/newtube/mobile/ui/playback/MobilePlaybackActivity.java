@@ -184,6 +184,17 @@ public class MobilePlaybackActivity extends MobileActivity
     private DoubleTapPlayerViewImpl mPlayerView;
     private YouTubeOverlay mYouTubeOverlay;
     private View mControlsRoot;
+    private View mShortsOverlay;
+    private ImageView mShortsAvatar;
+    private TextView mShortsChannel;
+    private TextView mShortsTitle;
+    private ImageButton mShortsLikeButton;
+    private TextView mShortsLikeCount;
+    private ImageButton mShortsCommentsButton;
+    private TextView mShortsCommentsCount;
+    private ImageButton mShortsShareButton;
+    private com.google.android.material.button.MaterialButton mShortsSubscribeButton;
+    private boolean mShortsMode;
     @Nullable private View mTopScrim;
     @Nullable private View mBottomScrim;
     /** NEWTUBE(issue #9): the last known video display aspect (pixel aspect included), 0 = none yet. */
@@ -213,6 +224,9 @@ public class MobilePlaybackActivity extends MobileActivity
     @Nullable private LevelBar mLevelBar;
     /** The controls faded aside for a seek-bar drag (setScrubChrome). */
     private boolean mScrubChromeHidden;
+    /** Start point for vertical paging while a Short is playing. */
+    private float mShortsTouchDownX;
+    private float mShortsTouchDownY;
     private ProgressBar mProgressBar;
     /** First-run only: "one-time setup" line under the spinner while the session is cold. */
     private TextView mSetupHint;
@@ -676,6 +690,16 @@ public class MobilePlaybackActivity extends MobileActivity
         mPlayerView.setClipToOutline(true);
         mYouTubeOverlay = findViewById(R.id.mobile_player_yt_overlay);
         mControlsRoot = findViewById(R.id.mobile_controls_root);
+        mShortsOverlay = findViewById(R.id.mobile_shorts_overlay);
+        mShortsAvatar = findViewById(R.id.mobile_shorts_avatar);
+        mShortsChannel = findViewById(R.id.mobile_shorts_channel);
+        mShortsTitle = findViewById(R.id.mobile_shorts_title);
+        mShortsLikeButton = findViewById(R.id.mobile_shorts_like_button);
+        mShortsLikeCount = findViewById(R.id.mobile_shorts_like_count);
+        mShortsCommentsButton = findViewById(R.id.mobile_shorts_comments_button);
+        mShortsCommentsCount = findViewById(R.id.mobile_shorts_comments_count);
+        mShortsShareButton = findViewById(R.id.mobile_shorts_share_button);
+        mShortsSubscribeButton = findViewById(R.id.mobile_shorts_subscribe_button);
         mTopScrim = findViewById(R.id.mobile_player_top_scrim);
         mBottomScrim = findViewById(R.id.mobile_player_bottom_scrim);
         mTitleView = findViewById(R.id.mobile_player_title);
@@ -871,7 +895,25 @@ public class MobilePlaybackActivity extends MobileActivity
         // two views cover the same box), so the first tap's controls do not swallow the second tap
         // of a double tap, and a double tap seeks with the controls up too. A single tap still
         // hides them (the detector's click toggles). The click listener above stays for TalkBack.
-        mControlsRoot.setOnTouchListener((v, event) -> mPlayerView.onTouchEvent(event));
+        mControlsRoot.setOnTouchListener((v, event) -> routePlayerTouch(event));
+        mShortsOverlay.setOnTouchListener((v, event) -> routePlayerTouch(event));
+        mShortsLikeButton.setOnClickListener(v -> {
+            if (mWatchLike != null) mWatchLike.performClick();
+        });
+        mShortsCommentsButton.setOnClickListener(v -> {
+            if (mWatchCommentsEntry != null) mWatchCommentsEntry.performClick();
+        });
+        mShortsShareButton.setOnClickListener(v -> {
+            if (mWatchShare != null) mWatchShare.performClick();
+        });
+        mShortsSubscribeButton.setOnClickListener(v -> {
+            if (mWatchSubscribe != null) mWatchSubscribe.performClick();
+        });
+        View shortsChannelTap = findViewById(R.id.mobile_shorts_channel_tap);
+        shortsChannelTap.setOnClickListener(v -> {
+            View channelRow = findViewById(R.id.mobile_watch_channel_row);
+            if (channelRow != null) channelRow.performClick();
+        });
         // A tap right after one that revealed the controls may be the second of a double tap: it
         // goes to the detector whole, not to a control that just appeared under the finger. Except
         // play/pause, like YouTube (measured 21.18): a quick double tap on the middle of a hidden
@@ -1102,6 +1144,17 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) mVideoArea.getLayoutParams();
+
+        if (mShortsMode) {
+            lp.height = LinearLayout.LayoutParams.MATCH_PARENT;
+            lp.weight = 0;
+            mVideoArea.setLayoutParams(lp);
+            mVideoArea.setPinchEnabled(false);
+            if (mWatchScroll != null) mWatchScroll.setVisibility(View.GONE);
+            if (mCommentsPanel != null) mCommentsPanel.setSuspended(false);
+            if (mTitleView != null) mTitleView.setVisibility(View.GONE);
+            return;
+        }
 
         // Pinch-zoom is a fullscreen gesture (the portrait 16:9 box keeps its two-finger touches
         // for nothing - matching YouTube, which only zooms in fullscreen).
@@ -6679,7 +6732,10 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void setButtonState(int buttonId, int buttonState) {
         mButtonStates.put(buttonId, buttonState);
-        runOnUiThread(() -> updateButtonVisual(buttonId, buttonState));
+        runOnUiThread(() -> {
+            updateButtonVisual(buttonId, buttonState);
+            refreshShortsOverlay();
+        });
     }
 
     @Override
@@ -6690,16 +6746,26 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             if (TextUtils.isEmpty(iconUrl)) {
                 mWatchAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
+                if (mShortsAvatar != null) mShortsAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
             } else {
                 Glide.with(this)
                         .load(iconUrl)
                         .circleCrop()
                         .placeholder(R.drawable.ic_watch_channel_placeholder)
                         .error(R.drawable.ic_watch_channel_placeholder)
-                        // NEWTUBE(motion): cross-fade from the placeholder (network loads only).
                         .transition(com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
                                 .withCrossFade((int) Motion.FADE_IN_MS))
                         .into(mWatchAvatar);
+                if (mShortsAvatar != null) {
+                    Glide.with(this)
+                            .load(iconUrl)
+                            .circleCrop()
+                            .placeholder(R.drawable.ic_watch_channel_placeholder)
+                            .error(R.drawable.ic_watch_channel_placeholder)
+                            .transition(com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+                                    .withCrossFade((int) Motion.FADE_IN_MS))
+                            .into(mShortsAvatar);
+                }
             }
         });
     }
@@ -7995,6 +8061,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 mWatchChatEntry.setVisibility(View.VISIBLE);
             }
         }
+        refreshShortsOverlay();
     }
 
     /**
@@ -8363,6 +8430,95 @@ public class MobilePlaybackActivity extends MobileActivity
         mPresenter.onScrollEnd(last);
     }
 
+    /**
+     * In Shorts playback, a deliberate vertical swipe advances the Shorts queue instead of
+     * being interpreted as a tap. All other gestures continue through Media3's existing
+     * double-tap/tap detector unchanged.
+     */
+    private void updateShortsPresentation(@Nullable Video item, boolean newVideo) {
+        boolean wasShorts = mShortsMode;
+        mShortsMode = item != null && item.isShorts;
+        if (mShortsOverlay == null) {
+            return;
+        }
+        if (mShortsMode) {
+            mShortsTitle.setText(item.getTitleFull());
+            mShortsChannel.setText(item.getAuthor());
+            mShortsOverlay.setVisibility(View.VISIBLE);
+            refreshShortsOverlay();
+            if (mControlsVisible && mTimeBar != null) {
+                hideControls();
+            } else {
+                mControlsVisible = false;
+                mControlsRoot.setVisibility(View.GONE);
+                if (mTimeBar != null) mTimeBar.setShown(false, false);
+            }
+            applyWatchLayoutForOrientation(getResources().getConfiguration().orientation);
+            if (newVideo) {
+                mShortsOverlay.animate().cancel();
+                mShortsOverlay.setAlpha(0f);
+                mShortsOverlay.animate().alpha(1f).setDuration(340)
+                        .setInterpolator(Motion.STANDARD).start();
+            }
+        } else {
+            mShortsOverlay.animate().cancel();
+            mShortsOverlay.setAlpha(1f);
+            mShortsOverlay.setVisibility(View.GONE);
+            applyWatchLayoutForOrientation(getResources().getConfiguration().orientation);
+            if (wasShorts) {
+                showControlsInternal(false);
+            }
+        }
+    }
+
+    private void refreshShortsOverlay() {
+        if (mShortsOverlay == null || !mShortsMode) {
+            return;
+        }
+        if (mWatchLikeCount != null) mShortsLikeCount.setText(mWatchLikeCount.getText());
+        if (mWatchCommentsCount != null) mShortsCommentsCount.setText(mWatchCommentsCount.getText());
+        if (mWatchTitle != null) mShortsTitle.setText(mWatchTitle.getText());
+        if (mWatchChannelName != null) mShortsChannel.setText(mWatchChannelName.getText());
+        if (mWatchCommentsEntry != null) {
+            mShortsCommentsButton.setVisibility(
+                    mWatchCommentsEntry.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        }
+        if (mWatchLikeIcon != null && mShortsLikeButton != null) {
+            mShortsLikeButton.setImageDrawable(mWatchLikeIcon.getDrawable());
+        }
+        if (mWatchSubscribe != null && mShortsSubscribeButton != null) {
+            mShortsSubscribeButton.setText(mWatchSubscribe.getText());
+        }
+    }
+
+    private boolean routePlayerTouch(android.view.MotionEvent event) {
+        Video current = getVideo();
+        if (current != null && current.isShorts) {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                mShortsTouchDownX = event.getX();
+                mShortsTouchDownY = event.getY();
+                return true;
+            }
+            if (action == android.view.MotionEvent.ACTION_UP) {
+                float dx = event.getX() - mShortsTouchDownX;
+                float dy = event.getY() - mShortsTouchDownY;
+                float threshold = 84f * getResources().getDisplayMetrics().density;
+                if (Math.abs(dy) > threshold && Math.abs(dy) > Math.abs(dx) * 1.25f) {
+                    if (mPresenter != null) {
+                        if (dy < 0) mPresenter.onNextClicked();
+                        else mPresenter.onPreviousClicked();
+                    }
+                    return true;
+                }
+                togglePlayPause();
+                return true;
+            }
+            return true;
+        }
+        return mPlayerView.onTouchEvent(event);
+    }
+
     private void rebuildRelatedList() {
         mRelatedVideos.clear();
         mQueueVideos.clear();
@@ -8379,6 +8535,7 @@ public class MobilePlaybackActivity extends MobileActivity
         String currentId = current != null ? current.videoId : null;
         Integer queueId = findQueueGroupId(current);
 
+        boolean shortsMode = current != null && current.isShorts;
         for (Map.Entry<Integer, List<Video>> entry : mSuggestionVideos.entrySet()) {
             boolean isQueueRow = queueId != null && queueId.equals(entry.getKey());
             List<Video> vids = entry.getValue();
@@ -8386,8 +8543,10 @@ public class MobilePlaybackActivity extends MobileActivity
                 continue;
             }
             for (Video v : vids) {
-                if (v == null || com.newtube.mobile.ui.common.ShortsFilter.isShort(v)) {
-                    continue; // NEWTUBE(shorts): neither Up next nor the queue card lists Shorts
+                if (v == null || (shortsMode
+                        ? (v.videoId == null || !v.isShorts)
+                        : com.newtube.mobile.ui.common.ShortsFilter.isShort(v))) {
+                    continue; // Keep Shorts inside a Shorts session; keep them out of ordinary Up next.
                 }
                 if (isQueueRow) {
                     mQueueVideos.add(v);
@@ -8983,6 +9142,7 @@ public class MobilePlaybackActivity extends MobileActivity
             setTitle(item != null ? item.getTitleFull() : null);
         }
         bindWatchVideo(item);
+        updateShortsPresentation(item, !sameVideo);
 
         // LOADING STILL: a DIFFERENT video was just set on this (reused) view. The texture still
         // shows the previous video's last frame and the new audio starts as soon as it buffers,

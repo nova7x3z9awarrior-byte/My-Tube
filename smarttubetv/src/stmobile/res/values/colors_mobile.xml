@@ -79,4 +79,17 @@
     <color name="mobile_player_on_video">#FFFFFF</color>
     <color name="mobile_player_pill">#26FFFFFF</color>
     <color name="mobile_player_cast_active">#4FC3F7</color>
+    <color name="mobile_flow_background">#FFFFFF</color>
+    <color name="mobile_flow_header_background">#FFFFFF</color>
+    <color name="mobile_flow_category_text">#0F0F0F</color>
+    <color name="mobile_flow_category_text_secondary">#606060</color>
+    <color name="mobile_flow_chip_outer_start">#61FFFFFF</color>
+    <color name="mobile_flow_chip_outer_mid">#51D0D0D0</color>
+    <color name="mobile_flow_chip_outer_end">#33FFFFFF</color>
+    <color name="mobile_flow_chip_inner_start">#F2F2F2</color>
+    <color name="mobile_flow_chip_inner_mid">#E6E6E6</color>
+    <color name="mobile_flow_chip_inner_end">#DCDCDC</color>
+    <color name="mobile_flow_glow_start">#22AAAAAA</color>
+    <color name="mobile_flow_glow_mid">#11AAAAAA</color>
+    <color name="mobile_flow_glow_end">#00FFFFFF</color>
 </resources>
