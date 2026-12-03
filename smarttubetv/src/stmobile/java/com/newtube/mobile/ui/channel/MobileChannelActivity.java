@@ -9,6 +9,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.bumptech.glide.Glide;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -83,6 +85,11 @@ public class MobileChannelActivity extends MobileActivity
     private TabLayout mTabs;
     private ProgressBar mProgressBar;
     private TextView mTitleView;
+    private android.widget.ImageView mChannelBanner;
+    private android.widget.ImageView mChannelAvatar;
+    private TextView mChannelIdentityName;
+    private TextView mChannelStats;
+    private TextView mChannelBio;
     /** The header holds a real channel name (from the card, or from the loaded videos). */
     private boolean mTitleFromCard;
     private ImageButton mBackButton;
@@ -137,6 +144,7 @@ public class MobileChannelActivity extends MobileActivity
         mPresenter = ChannelPresenter.instance(this);
 
         applyChannelTitle();
+        bindChannelHeader();
 
         mPresenter.setView(this);
         mPresenter.onViewInitialized();
@@ -153,6 +161,41 @@ public class MobileChannelActivity extends MobileActivity
         String name = channel != null ? Helpers.firstNonNull(channel.getAuthor(), channel.getTitle()) : null;
         mTitleFromCard = name != null;
         mTitleView.setText(name != null ? name : getString(R.string.header_channels));
+    }
+
+    /** Bind the channel's actual artwork and public metadata into the FLOW identity header. */
+    private void bindChannelHeader() {
+        Video channel = mPresenter != null ? mPresenter.getChannel() : null;
+        if (channel == null) {
+            return;
+        }
+
+        String name = Helpers.firstNonNull(channel.getAuthor(), channel.getTitle());
+        if (name != null) {
+            mChannelIdentityName.setText(name);
+        }
+
+        String stats = channel.subscriberCount;
+        mChannelStats.setText(stats == null || stats.trim().isEmpty()
+                ? getString(R.string.header_channels) : stats);
+        if (channel.description != null && !channel.description.trim().isEmpty()) {
+            mChannelBio.setText(channel.description);
+            mChannelBio.setVisibility(View.VISIBLE);
+        } else {
+            mChannelBio.setVisibility(View.GONE);
+        }
+
+        if (channel.bgImageUrl != null && !channel.bgImageUrl.isEmpty()) {
+            mChannelBanner.setVisibility(View.VISIBLE);
+            Glide.with(this).load(channel.bgImageUrl).centerCrop().into(mChannelBanner);
+        } else {
+            mChannelBanner.setVisibility(View.GONE);
+        }
+        if (channel.cardImageUrl != null && !channel.cardImageUrl.isEmpty()) {
+            Glide.with(this).load(channel.cardImageUrl).circleCrop().into(mChannelAvatar);
+        } else {
+            mChannelAvatar.setImageResource(R.drawable.bg_card_avatar_placeholder);
+        }
     }
 
     /** NEWTUBE: name a link-opened channel once its first videos arrive. */
@@ -180,6 +223,11 @@ public class MobileChannelActivity extends MobileActivity
         mTabs = findViewById(R.id.mobile_channel_tabs);
         mProgressBar = findViewById(R.id.mobile_channel_progress);
         mTitleView = findViewById(R.id.mobile_channel_title);
+        mChannelBanner = findViewById(R.id.mobile_channel_banner);
+        mChannelAvatar = findViewById(R.id.mobile_channel_avatar);
+        mChannelIdentityName = findViewById(R.id.mobile_channel_identity_name);
+        mChannelStats = findViewById(R.id.mobile_channel_stats);
+        mChannelBio = findViewById(R.id.mobile_channel_bio);
         mBackButton = findViewById(R.id.mobile_channel_back);
         mSwipe = findViewById(R.id.mobile_channel_swipe);
         mLoadState = new PageLoadState(findViewById(R.id.mobile_page_load_state), this::retryFirstPage);
@@ -562,6 +610,7 @@ public class MobileChannelActivity extends MobileActivity
 
             if (content) {
                 maybeNameFromVideos(group.getVideos());
+            bindChannelHeader();
             }
 
             switch (group.getAction()) {
