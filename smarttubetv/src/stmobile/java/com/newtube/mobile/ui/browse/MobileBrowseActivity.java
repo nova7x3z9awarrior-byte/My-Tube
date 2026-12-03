@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.AnimationDrawable;
 import android.graphics.drawable.Drawable;
@@ -170,7 +171,11 @@ public class MobileBrowseActivity extends MobileActivity
     private HorizontalScrollView mCategoryScroll;
     private LinearLayout mCategoryRow;
     private View mCategoryIndicator;
+    private View mCategoryGlow;
     private ValueAnimator mCategoryAnimator;
+    private ValueAnimator mCategoryGlowAnimator;
+    private float mCategoryGlowCenterX = 0.15f;
+    private ImageButton mNotificationsButton;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
     private LinearLayout mYouRows;
@@ -276,12 +281,14 @@ public class MobileBrowseActivity extends MobileActivity
 
         bindViews();
         setupContentGrid();
+        setupCategorySwipe();
         setupCategoryIndicator();
         setupBottomNav();
         setupYouPanel();
         setupErrorAction();
         setupSearchButton();
         setupCastButton();
+        setupNotificationsButton();
 
         mPresenter = BrowsePresenter.instance(this);
         mPresenter.setView(this);
@@ -320,6 +327,8 @@ public class MobileBrowseActivity extends MobileActivity
         mCategoryScroll = findViewById(R.id.mobile_category_scroll);
         mCategoryRow = findViewById(R.id.mobile_category_row);
         mCategoryIndicator = findViewById(R.id.mobile_category_indicator);
+        mCategoryGlow = findViewById(R.id.mobile_category_glow);
+        mNotificationsButton = findViewById(R.id.mobile_notifications_button);
         mYouPanel = findViewById(R.id.mobile_you_panel);
         mYouRows = findViewById(R.id.mobile_you_rows);
         mYouAccountText = findViewById(R.id.mobile_you_account_text);
@@ -855,6 +864,23 @@ public class MobileBrowseActivity extends MobileActivity
         mSearchButton.setOnClickListener(v -> SearchPresenter.instance(this).startSearch(null));
     }
 
+    private void setupNotificationsButton() {
+        if (mNotificationsButton == null) {
+            return;
+        }
+        mNotificationsButton.setOnClickListener(v -> {
+            for (BrowseSection section : mSections) {
+                if (section.getId() == MediaGroup.TYPE_NOTIFICATIONS && section.isEnabled()) {
+                    mSectionFromYou = false;
+                    hideYouPanel();
+                    onSectionChosen(section.getId());
+                    return;
+                }
+            }
+            showYouPanel();
+        });
+    }
+
     // ---------------------------------------------------------------------------------
     // Casting: top-bar entry point (same flow as the player's icon) + connected-state tint.
     //
@@ -1024,7 +1050,9 @@ public class MobileBrowseActivity extends MobileActivity
             }
             boolean active = child.getTag() instanceof Integer && (Integer) child.getTag() == sectionId;
             child.setAlpha(active ? 1f : 0.78f);
-            ((TextView) child).setTextColor(Color.WHITE);
+            ((TextView) child).setTextColor(getColorInt(active
+                    ? R.color.mobile_flow_category_text
+                    : R.color.mobile_flow_category_text_secondary));
             if (active) {
                 selected = (TextView) child;
             }
@@ -1068,18 +1096,125 @@ public class MobileBrowseActivity extends MobileActivity
             });
             mCategoryAnimator.start();
         }
+        mCategoryIndicator.setScaleY(0.92f);
+        mCategoryIndicator.animate().cancel();
+        mCategoryIndicator.animate().scaleY(1f).setDuration(320)
+                .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
+        animateCategoryGlow(target);
         mCategoryScroll.smoothScrollTo(Math.max(0, targetX - dp(22)), 0);
     }
 
+    private void animateCategoryGlow(TextView target) {
+        if (mCategoryGlow == null || mCategoryRow.getWidth() <= 0) {
+            return;
+        }
+        float targetCenter = Math.max(0.02f, Math.min(0.98f,
+                (target.getLeft() + target.getWidth() / 2f) / mCategoryRow.getWidth()));
+        if (mCategoryGlowAnimator != null) {
+            mCategoryGlowAnimator.cancel();
+        }
+        mCategoryGlowAnimator = ValueAnimator.ofFloat(mCategoryGlowCenterX, targetCenter);
+        mCategoryGlowAnimator.setDuration(300);
+        mCategoryGlowAnimator.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        mCategoryGlowAnimator.addUpdateListener(value -> {
+            mCategoryGlowCenterX = (float) value.getAnimatedValue();
+            if (mCategoryGlow.getBackground() instanceof GradientDrawable) {
+                ((GradientDrawable) mCategoryGlow.getBackground()).setGradientCenter(mCategoryGlowCenterX, 0.86f);
+            }
+        });
+        mCategoryGlowAnimator.start();
+    }
+
     private void setupCategoryIndicator() {
-        GradientDrawable pill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] {0xD24E2B30, 0xE62C2528, 0xF2222224});
-        pill.setCornerRadius(dp(24));
-        pill.setStroke(dp(1), 0x55FFFFFF);
-        mCategoryIndicator.setBackground(pill);
+        GradientDrawable outer = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {getColorInt(R.color.mobile_flow_chip_outer_start),
+                        getColorInt(R.color.mobile_flow_chip_outer_mid),
+                        getColorInt(R.color.mobile_flow_chip_outer_end)});
+        outer.setCornerRadius(dp(24));
+        GradientDrawable inner = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {getColorInt(R.color.mobile_flow_chip_inner_start),
+                        getColorInt(R.color.mobile_flow_chip_inner_mid),
+                        getColorInt(R.color.mobile_flow_chip_inner_end)});
+        inner.setCornerRadius(dp(23));
+        LayerDrawable layeredPill = new LayerDrawable(new Drawable[] {outer, inner});
+        layeredPill.setLayerInset(1, dp(1), dp(1), dp(1), dp(1));
+        mCategoryIndicator.setBackground(layeredPill);
         mCategoryIndicator.setElevation(dp(5));
         mCategoryIndicator.setClickable(false);
         mCategoryIndicator.setVisibility(View.INVISIBLE);
+
+        GradientDrawable glow = new GradientDrawable();
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setGradientRadius(dp(220));
+        glow.setGradientCenter(mCategoryGlowCenterX, 0.86f);
+        glow.setColors(new int[] {getColorInt(R.color.mobile_flow_glow_start),
+                getColorInt(R.color.mobile_flow_glow_mid),
+                getColorInt(R.color.mobile_flow_glow_end)});
+        mCategoryGlow.setBackground(glow);
+        mCategoryGlow.setClickable(false);
+    }
+
+    private void animateCategoryPageTransition(int fromSection, int toSection) {
+        if (mContentGrid == null) return;
+        float start = (categoryIndex(toSection) > categoryIndex(fromSection) ? 1f : -1f) * dp(30);
+        mContentGrid.animate().cancel();
+        mContentGrid.setTranslationX(start);
+        mContentGrid.setAlpha(0.84f);
+        mContentGrid.animate().translationX(0f).alpha(1f).setDuration(340)
+                .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
+    }
+
+    private int categoryIndex(int sectionId) {
+        for (int i = 0; i < CATEGORY_SECTION_IDS.length; i++) {
+            if (CATEGORY_SECTION_IDS[i] == sectionId) return i;
+        }
+        return 0;
+    }
+
+    private void switchCategoryBySwipe(int direction) {
+        if (!isCategorySection(mCurrentSectionId) || mYouShowing) return;
+        List<Integer> available = new ArrayList<>();
+        for (int id : CATEGORY_SECTION_IDS) {
+            for (BrowseSection section : mSections) {
+                if (section.isEnabled() && section.getId() == id) {
+                    available.add(id);
+                    break;
+                }
+            }
+        }
+        int current = available.indexOf(mCurrentSectionId);
+        int next = current + direction;
+        if (current >= 0 && next >= 0 && next < available.size()) {
+            hideYouPanel();
+            onSectionChosen(available.get(next));
+        }
+    }
+
+    private void setupCategorySwipe() {
+        mContentGrid.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            private float downX;
+            private float downY;
+
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView recyclerView,
+                    @NonNull android.view.MotionEvent event) {
+                if (!isCategorySection(mCurrentSectionId) || mYouShowing) return false;
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    return false;
+                }
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    float dx = event.getX() - downX;
+                    float dy = event.getY() - downY;
+                    if (Math.abs(dx) > dp(84) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                        switchCategoryBySwipe(dx < 0 ? 1 : -1);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
     }
 
     private void setupBottomNav() {
@@ -1257,6 +1392,9 @@ public class MobileBrowseActivity extends MobileActivity
         }
 
         addYouDivider();
+        addYouRow(R.drawable.ic_mobile_cast, getString(R.string.mobile_cast_button),
+                () -> CastPickerLauncher.open(this, CastPickerLauncher::presentPlain));
+        addYouDivider();
         addYouRow(R.drawable.ic_mobile_settings, getString(R.string.header_settings),
                 this::openSettings);
     }
@@ -1426,6 +1564,7 @@ public class MobileBrowseActivity extends MobileActivity
         }
 
         boolean switched = mCurrentSectionId != sectionId;
+        int previousSectionId = mCurrentSectionId;
         mCurrentSectionId = sectionId;
         updateGridSpanCount(computeSpanCount());
         syncCategoryTabSelection(sectionId, true);
@@ -1434,6 +1573,9 @@ public class MobileBrowseActivity extends MobileActivity
 
         if (mPresenter != null) {
             mPresenter.onSectionFocused(sectionId);
+        }
+        if (switched && isCategorySection(previousSectionId) && isCategorySection(sectionId)) {
+            animateCategoryPageTransition(previousSectionId, sectionId);
         }
     }
 
