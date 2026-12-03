@@ -4,12 +4,17 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.AnimationDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -17,12 +22,15 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -130,15 +138,20 @@ public class MobileBrowseActivity extends MobileActivity
      */
     private static final int[] PREFERRED_SECTION_IDS = {
             MediaGroup.TYPE_HOME,
-            MediaGroup.TYPE_SUBSCRIPTIONS,
             MediaGroup.TYPE_SHORTS,
             VideoDownloads.SECTION_ID,
     };
     private static final int[] PREFERRED_SECTION_TITLE_RES = {
             R.string.header_home,
-            R.string.header_subscriptions,
             R.string.header_shorts,
             R.string.header_downloads,
+    };
+    /** FLOW's upper category rail; each chip is backed by a real BrowsePresenter section. */
+    private static final int[] CATEGORY_SECTION_IDS = {
+            MediaGroup.TYPE_HOME,
+            MediaGroup.TYPE_SUBSCRIPTIONS,
+            MediaGroup.TYPE_MUSIC,
+            MediaGroup.TYPE_LIVE,
     };
 
     private BrowsePresenter mPresenter;
@@ -154,6 +167,10 @@ public class MobileBrowseActivity extends MobileActivity
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
     private BottomNavigationView mBottomNav;
+    private HorizontalScrollView mCategoryScroll;
+    private LinearLayout mCategoryRow;
+    private View mCategoryIndicator;
+    private ValueAnimator mCategoryAnimator;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
     private LinearLayout mYouRows;
@@ -259,6 +276,7 @@ public class MobileBrowseActivity extends MobileActivity
 
         bindViews();
         setupContentGrid();
+        setupCategoryIndicator();
         setupBottomNav();
         setupYouPanel();
         setupErrorAction();
@@ -299,6 +317,9 @@ public class MobileBrowseActivity extends MobileActivity
         mFeedSkeleton = findViewById(R.id.mobile_feed_skeleton);
         setupSwipeRefresh();
         mBottomNav = findViewById(R.id.mobile_bottom_nav);
+        mCategoryScroll = findViewById(R.id.mobile_category_scroll);
+        mCategoryRow = findViewById(R.id.mobile_category_row);
+        mCategoryIndicator = findViewById(R.id.mobile_category_indicator);
         mYouPanel = findViewById(R.id.mobile_you_panel);
         mYouRows = findViewById(R.id.mobile_you_rows);
         mYouAccountText = findViewById(R.id.mobile_you_account_text);
@@ -930,6 +951,137 @@ public class MobileBrowseActivity extends MobileActivity
         startActivity(com.newtube.mobile.ui.settings.MobileSettingsActivity.intent(this, null));
     }
 
+    /**
+     * Build FLOW's real-data category rail. The indicator is a native view behind the chips,
+     * animated by measured tab bounds so its width and position follow the selected category.
+     */
+    private void rebuildCategoryTabs() {
+        if (mCategoryRow == null) {
+            return;
+        }
+        mCategoryRow.removeAllViews();
+        for (int sectionId : CATEGORY_SECTION_IDS) {
+            BrowseSection section = null;
+            for (BrowseSection candidate : mSections) {
+                if (candidate.isEnabled() && candidate.getId() == sectionId) {
+                    section = candidate;
+                    break;
+                }
+            }
+            if (section == null) {
+                continue;
+            }
+            TextView tab = new TextView(this);
+            tab.setTag(sectionId);
+            tab.setText(section.getTitle());
+            tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tab.setGravity(Gravity.CENTER);
+            int horizontal = dp(sectionId == MediaGroup.TYPE_HOME ? 17 : 10);
+            tab.setPadding(horizontal, 0, horizontal, 0);
+            tab.setMinHeight(dp(38));
+            tab.setBackgroundResource(android.R.color.transparent);
+            tab.setClickable(true);
+            tab.setFocusable(true);
+            tab.setOnClickListener(v -> {
+                mSectionFromYou = false;
+                hideYouPanel();
+                onSectionChosen(sectionId);
+            });
+            mCategoryRow.addView(tab, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)));
+        }
+        syncCategoryTabSelection(mCurrentSectionId, false);
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean isCategorySection(int sectionId) {
+        for (int id : CATEGORY_SECTION_IDS) {
+            if (id == sectionId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void syncCategoryTabSelection(int sectionId, boolean animate) {
+        if (mCategoryScroll == null || mCategoryRow == null || mCategoryIndicator == null) {
+            return;
+        }
+        if (mYouShowing || !isCategorySection(sectionId)) {
+            mCategoryScroll.setVisibility(View.GONE);
+            return;
+        }
+        mCategoryScroll.setVisibility(View.VISIBLE);
+        TextView selected = null;
+        for (int i = 0; i < mCategoryRow.getChildCount(); i++) {
+            View child = mCategoryRow.getChildAt(i);
+            if (!(child instanceof TextView)) {
+                continue;
+            }
+            boolean active = child.getTag() instanceof Integer && (Integer) child.getTag() == sectionId;
+            child.setAlpha(active ? 1f : 0.78f);
+            ((TextView) child).setTextColor(Color.WHITE);
+            if (active) {
+                selected = (TextView) child;
+            }
+        }
+        if (selected == null) {
+            mCategoryIndicator.setVisibility(View.INVISIBLE);
+            return;
+        }
+        TextView target = selected;
+        target.post(() -> animateCategoryIndicator(target, animate));
+    }
+
+    private void animateCategoryIndicator(TextView target, boolean animate) {
+        if (target.getWidth() <= 0 || mCategoryIndicator == null) {
+            return;
+        }
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) mCategoryIndicator.getLayoutParams();
+        int targetX = target.getLeft();
+        int targetWidth = target.getWidth();
+        int startX = Math.round(mCategoryIndicator.getX());
+        int startWidth = params.width;
+        boolean firstLayout = mCategoryIndicator.getVisibility() != View.VISIBLE || startWidth <= 0;
+        if (mCategoryAnimator != null) {
+            mCategoryAnimator.cancel();
+        }
+        mCategoryIndicator.setVisibility(View.VISIBLE);
+        if (!animate || firstLayout) {
+            params.width = targetWidth;
+            mCategoryIndicator.setLayoutParams(params);
+            mCategoryIndicator.setX(targetX);
+        } else {
+            mCategoryAnimator = ValueAnimator.ofFloat(0f, 1f);
+            mCategoryAnimator.setDuration(360);
+            mCategoryAnimator.setInterpolator(new PathInterpolator(0.22f, 1.12f, 0.36f, 1f));
+            mCategoryAnimator.addUpdateListener(value -> {
+                float fraction = (float) value.getAnimatedValue();
+                FrameLayout.LayoutParams current = (FrameLayout.LayoutParams) mCategoryIndicator.getLayoutParams();
+                current.width = startWidth + Math.round((targetWidth - startWidth) * fraction);
+                mCategoryIndicator.setLayoutParams(current);
+                mCategoryIndicator.setX(startX + (targetX - startX) * fraction);
+            });
+            mCategoryAnimator.start();
+        }
+        mCategoryScroll.smoothScrollTo(Math.max(0, targetX - dp(22)), 0);
+    }
+
+    private void setupCategoryIndicator() {
+        GradientDrawable pill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {0xD24E2B30, 0xE62C2528, 0xF2222224});
+        pill.setCornerRadius(dp(24));
+        pill.setStroke(dp(1), 0x55FFFFFF);
+        mCategoryIndicator.setBackground(pill);
+        mCategoryIndicator.setElevation(dp(5));
+        mCategoryIndicator.setClickable(false);
+        mCategoryIndicator.setVisibility(View.INVISIBLE);
+    }
+
     private void setupBottomNav() {
         mBottomNav.setOnItemSelectedListener(item -> {
             if (!mSuppressNavCallback) {
@@ -996,6 +1148,9 @@ public class MobileBrowseActivity extends MobileActivity
     /** Show the You panel over the content area (the panel is opaque; the grid stays put). */
     private void showYouPanel() {
         mYouShowing = true;
+        if (mCategoryScroll != null) {
+            mCategoryScroll.setVisibility(View.GONE);
+        }
         mSectionFromYou = false;
         rebuildYouRows();
         updateAccountRow();
@@ -1007,6 +1162,7 @@ public class MobileBrowseActivity extends MobileActivity
     private void hideYouPanel() {
         mYouShowing = false;
         mYouPanel.setVisibility(View.GONE);
+        syncCategoryTabSelection(mCurrentSectionId, false);
         onYouPanelToggled();
     }
 
@@ -1272,6 +1428,7 @@ public class MobileBrowseActivity extends MobileActivity
         boolean switched = mCurrentSectionId != sectionId;
         mCurrentSectionId = sectionId;
         updateGridSpanCount(computeSpanCount());
+        syncCategoryTabSelection(sectionId, true);
         paintCachedSnapshot(sectionId, switched);
         syncNavHighlight(sectionId);
 
@@ -1580,6 +1737,7 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
         rebuildBottomNav();
+        rebuildCategoryTabs();
         if (mYouShowing) {
             rebuildYouRows();
         }
@@ -1720,7 +1878,7 @@ public class MobileBrowseActivity extends MobileActivity
         }
 
         // The synthetic You tab always sits last (account + extra sections + settings).
-        menu.add(Menu.NONE, YOU_ITEM_ID, navSections.size(), R.string.mobile_nav_you)
+        menu.add(Menu.NONE, YOU_ITEM_ID, navSections.size(), R.string.mobile_nav_profile)
                 .setIcon(R.drawable.ic_nav_you);
 
         // Re-assert the highlight after clear()/add() wiped it, so the current tab stays lit.

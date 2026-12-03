@@ -40,7 +40,7 @@
         android:gravity="center_vertical|start"
         android:maxLines="1"
         android:paddingStart="16dp"
-        android:text="@string/app_name"
+        android:text="FLOW"
         android:textColor="@color/mobile_color_on_surface"
         android:textSize="22sp"
         android:textStyle="bold"
@@ -73,6 +73,44 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/mobile_title_bar" />
 
+    <!-- FLOW category rail. The moving pill sits behind the labels and follows the
+         selected Home / Subs / Music / Live category with the reference easing curve. -->
+    <HorizontalScrollView
+        android:id="@+id/mobile_category_scroll"
+        android:layout_width="0dp"
+        android:layout_height="50dp"
+        android:background="#0F0F0F"
+        android:clipToPadding="false"
+        android:fillViewport="false"
+        android:overScrollMode="never"
+        android:scrollbars="none"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mobile_category_scroll">
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+            <View
+                android:id="@+id/mobile_category_indicator"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_gravity="start|center_vertical"
+                android:visibility="invisible" />
+
+            <LinearLayout
+                android:id="@+id/mobile_category_row"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp" />
+
+        </FrameLayout>
+    </HorizontalScrollView>
+
     <!-- Pull-to-refresh drives BrowsePresenter.refresh() - also the natural retry
          gesture when a section shows the error placeholder (the error overlay doesn't
          consume touches, so the pull still reaches this layout). -->
@@ -83,7 +121,7 @@
         app:layout_constraintBottom_toTopOf="@id/mobile_bottom_nav"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/mobile_title_bar">
+        app:layout_constraintTop_toBottomOf="@id/mobile_category_scroll">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/mobile_content_grid"
@@ -105,7 +143,7 @@
         app:layout_constraintBottom_toTopOf="@id/mobile_bottom_nav"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/mobile_title_bar" />
+        app:layout_constraintTop_toBottomOf="@id/mobile_category_scroll" />
 
     <!--
          The empty/error placeholder is anchored to the title bar / bottom nav / parent
@@ -127,7 +165,7 @@
         app:layout_constraintBottom_toTopOf="@id/mobile_bottom_nav"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/mobile_title_bar">
+        app:layout_constraintTop_toBottomOf="@id/mobile_category_scroll">
 
         <ImageView
             android:id="@+id/mobile_error_icon"
@@ -167,7 +205,7 @@
         app:layout_constraintBottom_toTopOf="@id/mobile_bottom_nav"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/mobile_title_bar"
+        app:layout_constraintTop_toBottomOf="@id/mobile_category_scroll"
         tools:visibility="visible">
 
         <LinearLayout
