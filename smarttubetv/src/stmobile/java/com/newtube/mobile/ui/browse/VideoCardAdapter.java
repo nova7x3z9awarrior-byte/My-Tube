@@ -132,7 +132,13 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
 
     /** Full-span rows (channel results) for the grid's SpanSizeLookup in multi-column layouts. */
     public boolean isFullSpan(int position) {
-        return position >= 0 && position < getItemCount() && getItemViewType(position) == VIEW_TYPE_CHANNEL;
+        if (position < 0 || position >= getItemCount()) {
+            return false;
+        }
+        Video item = getItem(position);
+        // Shorts share a two-column portrait grid; ordinary videos and channel rows keep
+        // the full feed width even when the Home Shorts shelf raises the grid to two columns.
+        return !item.isShorts || (item.isChannel() && !item.isPlaylistAsChannel());
     }
 
     @NonNull
