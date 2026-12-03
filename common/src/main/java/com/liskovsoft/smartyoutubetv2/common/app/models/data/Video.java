@@ -924,8 +924,9 @@ public final class Video {
             }
         }
 
-        // NEWTUBE(shorts): no Shorts on the phone - autoplay never lands on one (ShortsAutoplay).
-        if (PhoneUi.isEnabled()) {
+        // NEWTUBE(shorts): normal videos should not jump into Shorts, but the Shorts feed
+        // must be able to advance through its own queue.
+        if (PhoneUi.isEnabled() && !isShorts) {
             nextVideo = ShortsAutoplay.pick(nextVideo, metadata.getSuggestions(), videoId,
                     item -> VideoGroup.isChannelBlocked(Video.from(item)));
         }
