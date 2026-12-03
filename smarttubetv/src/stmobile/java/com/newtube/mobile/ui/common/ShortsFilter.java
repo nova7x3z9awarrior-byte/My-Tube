@@ -11,15 +11,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * NEWTUBE(shorts): NewTube has no Shorts. Every list the phone shows - the feeds, search results,
- * channel pages and their tabs, playlists, Up next - drops them, always; there is no setting (the
- * shared "Hide content" Shorts rows and the Shorts section are not shown on the phone, and nothing
- * here reads their prefs). A Short opened from a shared youtube.com/shorts/ link still plays in the
- * normal player: links are not lists.
+ * Shared Shorts identification helpers for the phone UI. FLOW renders real Shorts in the Home
+ * shelf, the dedicated Shorts grid/player and populated channel Shorts tabs. Callers can still
+ * exclude Shorts from ordinary recommendation feeds where mixing vertical clips with regular
+ * videos would be the wrong presentation.
  *
  * <p>A Short is what the item itself says it is ({@link Video#isShorts}: a reel renderer, the Shorts
  * badge or tile style, or a lockup whose tap opens the reel player - see MediaServiceCore's
- * ItemWrapper.isShorts), never a guess from its duration - a guess would also hide ordinary videos.
+ * ItemWrapper.isShorts), never a guess from its duration - a guess would also misclassify ordinary videos.
  */
 public final class ShortsFilter {
     private ShortsFilter() {
@@ -30,19 +29,13 @@ public final class ShortsFilter {
     }
 
     /**
-     * A card that is not a video but a way into a Shorts list - the channel's (or Subscriptions')
-     * "Shorts" tab served as a tile (#63). Opening it lands on a list whose every item is a Short,
-     * so after filtering the user saw a blank "Shorts" screen; the tile goes with them.
+     * A non-video card that links into a Shorts list - for example the channel's Shorts tab
+     * represented by browse params, or a nested tab/guide tile. Recognizing the tile prevents it
+     * from being mistaken for a playable video card; populated channel Shorts tabs are rendered
+     * separately by the channel screen.
      *
-     * <p>Two shapes reach the phone. A channel's navigation row (the TV channel page's last,
-     * untitled section: Videos, Shorts, Live, Playlists) is a run of channel cards for the channel
-     * itself, each carrying the browse params of one of its tabs; the Shorts one is known by those
-     * params ({@link #isShortsTabParams}), in every UI language. A tab or guide tile is a nested
-     * list (MediaServiceCore's TabMediaItem/GuideMediaItem: {@code hasUploads()}).
-     *
-     * <p>The title is the fallback for either shape, never enough on its own: a real channel or
-     * playlist may be called "Shorts". A channel card without tab params and a playlist card (it
-     * has its playlist id) are both kept.
+     * <p>The title is only a fallback: a real channel or playlist may itself be called "Shorts".
+     * A channel card without tab params and a playlist card (it has its playlist id) are kept.
      */
     static boolean isShortsTile(Video video) {
         if (video.videoId != null || video.playlistId != null) {
@@ -187,10 +180,9 @@ public final class ShortsFilter {
     }
 
     /**
-     * Whether a channel section is the channel's Shorts section - the one to leave out entirely:
-     * named Shorts (YouTube's label, or this app's {@code localizedLabel}) and holding nothing but
-     * Shorts (or nothing at all, when the service already emptied it). Any other section keeps its
-     * tab and its next page even when its first page filtered down to zero cards.
+     * Whether a channel group is specifically the Shorts section. The channel screen keeps a
+     * populated group as a real tab; this check lets it skip a named Shorts tab that the service
+     * has already emptied (for example because the account's hide-content preference removed it).
      */
     public static boolean isShortsSection(String title, String localizedLabel, List<Video> videos) {
         if (title == null) {
