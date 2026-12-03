@@ -1267,7 +1267,8 @@ public class MobileBrowseActivity extends MobileActivity
                 }
                 float bottom = first.getTop();
                 float top = bottom - mShortsShelfDecoration.getHeaderHeight();
-                return event.getY() >= top && event.getY() <= bottom;
+                return event.getX() >= mContentGrid.getWidth() - dp(58)
+                        && event.getY() >= top && event.getY() <= bottom;
             }
 
             @Override
