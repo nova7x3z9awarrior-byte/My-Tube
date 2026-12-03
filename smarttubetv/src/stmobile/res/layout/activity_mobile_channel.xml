@@ -43,14 +43,17 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingEnd="16dp"
-            android:text="@string/header_channels"
-            android:textColor="@color/mobile_color_on_surface"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            tools:text="Some Channel" />
+            android:visibility="gone"
+            android:text="@string/header_channels" />
+
+        <ImageButton
+            android:id="@+id/mobile_channel_search"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/mobile_search_button"
+            android:padding="12dp"
+            android:src="@drawable/ic_mobile_search" />
 
         <ImageButton
             android:id="@+id/mobile_channel_more"

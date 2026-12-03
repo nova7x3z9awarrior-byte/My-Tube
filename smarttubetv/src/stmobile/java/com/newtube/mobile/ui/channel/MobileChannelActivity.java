@@ -1,6 +1,9 @@
 package com.newtube.mobile.ui.channel;
 
 import android.content.res.Configuration;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.widget.EditText;
 import android.graphics.Color;
 import android.text.TextUtils;
 import android.os.Bundle;
@@ -98,6 +101,7 @@ public class MobileChannelActivity extends MobileActivity
     private TextView mChannelStats;
     private TextView mChannelBio;
     private MaterialButton mChannelSubscribe;
+    private ImageButton mChannelSearch;
     private ImageButton mChannelMore;
     private Video mChannelHeaderVideo;
     private String mChannelAvatarUrl;
@@ -151,6 +155,7 @@ public class MobileChannelActivity extends MobileActivity
         setupSwipeRefresh();
 
         mBackButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        mChannelSearch.setOnClickListener(v -> showChannelSearchDialog());
         mChannelMore.setOnClickListener(v -> {
             if (mChannelHeaderVideo != null) {
                 VideoMenuPresenter.instance(this).showMenu(mChannelHeaderVideo);
@@ -205,6 +210,24 @@ public class MobileChannelActivity extends MobileActivity
             mTitleView.setText(name);
             updateChannelHeader();
         }
+    }
+
+    private void showChannelSearchDialog() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setHint(R.string.mobile_channel_search_hint);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.mobile_channel_search_title)
+                .setView(input)
+                .setPositiveButton(R.string.mobile_search_button, (dialog, which) -> {
+                    String query = input.getText() != null ? input.getText().toString().trim() : "";
+                    if (!TextUtils.isEmpty(query) && mPresenter != null) {
+                        mPresenter.onSearchSubmit(query);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void setupChannelHeaderActions() {
@@ -324,6 +347,7 @@ public class MobileChannelActivity extends MobileActivity
         mTabs = findViewById(R.id.mobile_channel_tabs);
         mProgressBar = findViewById(R.id.mobile_channel_progress);
         mTitleView = findViewById(R.id.mobile_channel_title);
+        mChannelSearch = findViewById(R.id.mobile_channel_search);
         mChannelMore = findViewById(R.id.mobile_channel_more);
         mChannelBanner = findViewById(R.id.mobile_channel_banner);
         mChannelBannerFrame = findViewById(R.id.mobile_channel_banner_frame);
