@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -167,6 +168,10 @@ public class MobileBrowseActivity extends MobileActivity
     /** True when the current grid section was opened from a You-panel row (back returns to You). */
     private boolean mSectionFromYou;
     private BrowseTopBar mTopBar;
+    private HorizontalScrollView mCategoryScroll;
+    private FrameLayout mCategoryTrack;
+    private View mCategoryIndicator;
+    private TextView[] mCategoryChips;
     private View mErrorContainer;
     private ImageView mErrorIcon;
     private TextView mErrorMessage;
@@ -261,6 +266,7 @@ public class MobileBrowseActivity extends MobileActivity
         bindViews();
         setupContentGrid();
         setupBottomNav();
+        setupCategoryChips();
         setupYouPanel();
         setupErrorAction();
         setupSearchButton();
@@ -953,6 +959,94 @@ public class MobileBrowseActivity extends MobileActivity
         });
     }
 
+    /**
+     * FLOW's compact category row is a second route into the same BrowsePresenter sections.
+     * It never creates a parallel feed or data source.
+     */
+    private void setupCategoryChips() {
+        mCategoryScroll = findViewById(R.id.flow_category_scroll);
+        mCategoryTrack = findViewById(R.id.flow_category_track);
+        mCategoryIndicator = findViewById(R.id.flow_category_indicator);
+        mCategoryChips = new TextView[] {
+                findViewById(R.id.flow_chip_home),
+                findViewById(R.id.flow_chip_subs),
+                findViewById(R.id.flow_chip_music),
+                findViewById(R.id.flow_chip_live)
+        };
+        final int[] sectionIds = {
+                MediaGroup.TYPE_HOME,
+                MediaGroup.TYPE_SUBSCRIPTIONS,
+                MediaGroup.TYPE_MUSIC,
+                MediaGroup.TYPE_LIVE
+        };
+        for (int i = 0; i < mCategoryChips.length; i++) {
+            final int sectionId = sectionIds[i];
+            mCategoryChips[i].setOnClickListener(v -> {
+                for (BrowseSection section : mSections) {
+                    if (section.getId() == sectionId && section.isEnabled()) {
+                        mSectionFromYou = false;
+                        hideYouPanel();
+                        onSectionChosen(sectionId);
+                        return;
+                    }
+                }
+                MobileSnackbar.show(mContentGrid, getString(R.string.mobile_section_unavailable));
+            });
+        }
+        updateCategoryChips(MediaGroup.TYPE_HOME, false);
+    }
+
+    /** Move the FLOW pill using the same emphasized, spring-like timing as the supplied theme. */
+    private void updateCategoryChips(int sectionId, boolean animate) {
+        if (mCategoryIndicator == null || mCategoryChips == null) {
+            return;
+        }
+        int selected = -1;
+        if (sectionId == MediaGroup.TYPE_HOME) selected = 0;
+        else if (sectionId == MediaGroup.TYPE_SUBSCRIPTIONS) selected = 1;
+        else if (sectionId == MediaGroup.TYPE_MUSIC) selected = 2;
+        else if (sectionId == MediaGroup.TYPE_LIVE) selected = 3;
+
+        for (int i = 0; i < mCategoryChips.length; i++) {
+            TextView chip = mCategoryChips[i];
+            chip.setTextColor(getColor(selected == i ? R.color.mobile_color_on_surface
+                    : R.color.mobile_color_on_surface_secondary));
+            chip.setAlpha(selected == i ? 1f : 0.78f);
+        }
+
+        if (selected < 0) {
+            mCategoryIndicator.animate().cancel();
+            mCategoryIndicator.setVisibility(View.INVISIBLE);
+            return;
+        }
+
+        mCategoryIndicator.setVisibility(View.VISIBLE);
+        TextView target = mCategoryChips[selected];
+        target.post(() -> {
+            if (mCategoryIndicator == null || target.getWidth() == 0) {
+                return;
+            }
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) mCategoryIndicator.getLayoutParams();
+            params.width = target.getWidth();
+            mCategoryIndicator.setLayoutParams(params);
+            float x = target.getLeft();
+            if (animate) {
+                mCategoryIndicator.animate().cancel();
+                mCategoryIndicator.animate()
+                        .translationX(x)
+                        .setDuration(360)
+                        .setInterpolator(Motion.EMPHASIZED)
+                        .start();
+            } else {
+                mCategoryIndicator.setTranslationX(x);
+            }
+            if (mCategoryScroll != null) {
+                int scrollX = target.getLeft() - mCategoryScroll.getWidth() / 2 + target.getWidth() / 2;
+                mCategoryScroll.smoothScrollTo(Math.max(0, scrollX), 0);
+            }
+        });
+    }
+
     private void onNavItemChosen(int itemId) {
         if (itemId == YOU_ITEM_ID) {
             showYouPanel();
@@ -1275,6 +1369,7 @@ public class MobileBrowseActivity extends MobileActivity
         mCurrentSectionId = sectionId;
         paintCachedSnapshot(sectionId, switched);
         syncNavHighlight(sectionId);
+        updateCategoryChips(sectionId, true);
 
         if (mPresenter != null) {
             mPresenter.onSectionFocused(sectionId);
