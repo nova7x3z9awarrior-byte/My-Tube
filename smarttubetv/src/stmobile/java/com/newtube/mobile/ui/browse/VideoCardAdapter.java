@@ -38,6 +38,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private static final int VIEW_TYPE_VIDEO = 0;
     /** Channel result row (round avatar + name + subs) — e.g. channels in search results. */
     private static final int VIEW_TYPE_CHANNEL = 1;
+    /** Portrait 9:16 card used by the dedicated Shorts feed and channel Shorts tab. */
+    private static final int VIEW_TYPE_SHORTS = 2;
 
     public interface OnVideoClickListener {
         void onVideoClick(Video video);
@@ -91,6 +93,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         // (videoId/playlistId null + a VL... channelId — the standard shape of the user
         // Playlists section): those must stay thumbnail cards, not round-avatar channel rows.
         Video item = getItem(position);
+        if (com.newtube.mobile.ui.common.ShortsFilter.isShort(item)) {
+            return VIEW_TYPE_SHORTS;
+        }
         return item.isChannel() && !item.isPlaylistAsChannel() ? VIEW_TYPE_CHANNEL : VIEW_TYPE_VIDEO;
     }
 
@@ -141,6 +146,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (viewType == VIEW_TYPE_CHANNEL) {
             return new ChannelViewHolder(inflater.inflate(R.layout.item_mobile_channel_card, parent, false), mClickListener);
         }
+        if (viewType == VIEW_TYPE_SHORTS) {
+            return new ShortsViewHolder(inflater.inflate(R.layout.item_mobile_shorts_card, parent, false), mClickListener);
+        }
         return new VideoViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), mClickListener);
     }
 
@@ -148,6 +156,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (holder instanceof ChannelViewHolder) {
             ((ChannelViewHolder) holder).bind(getItem(position), mLongClickListener);
+        } else if (holder instanceof ShortsViewHolder) {
+            ((ShortsViewHolder) holder).bind(getItem(position), mLongClickListener);
         } else {
             ((VideoViewHolder) holder).bind(getItem(position), mLongClickListener);
             ((VideoViewHolder) holder).bindChannelAvatar(mChannelClickListener);
@@ -208,6 +218,41 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             card.bindChannelAvatar(mChannelClickListener);
         } else {
             super.onBindViewHolder(holder, position, payloads);
+        }
+    }
+
+    /** Portrait Shorts tile; taps route through the same real playback presenter as videos. */
+    private static final class ShortsViewHolder extends RecyclerView.ViewHolder {
+        private final ImageView mThumbnail;
+        private final TextView mTitle;
+        private Video mVideo;
+
+        ShortsViewHolder(@NonNull View itemView, OnVideoClickListener clickListener) {
+            super(itemView);
+            mThumbnail = itemView.findViewById(R.id.shorts_thumbnail);
+            mTitle = itemView.findViewById(R.id.shorts_title);
+            itemView.setOnClickListener(v -> {
+                if (mVideo != null && clickListener != null) {
+                    clickListener.onVideoClick(mVideo);
+                }
+            });
+        }
+
+        void bind(Video video, OnVideoLongClickListener longClickListener) {
+            mVideo = video;
+            mTitle.setText(video.getTitle());
+            itemView.setOnLongClickListener(v ->
+                    mVideo != null && longClickListener != null && longClickListener.onVideoLongClick(mVideo));
+            Context context = itemView.getContext();
+            int width = Math.max(1, context.getResources().getDisplayMetrics().widthPixels / 2);
+            Glide.with(context)
+                    .load(VideoViewHolder.thumbnailUrl(context, video))
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .format(DecodeFormat.PREFER_RGB_565)
+                    .override(width, width * 16 / 9)
+                    .centerCrop()
+                    .transition(com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade(150))
+                    .into(mThumbnail);
         }
     }
 
