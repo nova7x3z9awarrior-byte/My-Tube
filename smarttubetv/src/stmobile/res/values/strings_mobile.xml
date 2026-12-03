@@ -155,6 +155,9 @@
     <!-- Bottom-nav profile tab (account + extra sections + settings) -->
     <string name="mobile_nav_you">You</string>
     <string name="mobile_nav_profile">Profile</string>
+    <string name="mobile_channel_subscribe">Subscribe</string>
+    <string name="mobile_channel_subscribed">Subscribed</string>
+    <string name="mobile_channel_subscribers">%1$s subscribers</string>
     <!-- You-tab group label over the discovery feeds (Music, Gaming, News, ...). -->
     <string name="mobile_you_explore">Explore</string>
 

@@ -1229,6 +1229,13 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 });
     }
 
+    /** Subscribe/unsubscribe from the native mobile channel header without opening the menu. */
+    public void toggleSubscribeFromMobile(Video video, Runnable onDone) {
+        if (video != null) {
+            toggleSubscribePhone(video, null, onDone);
+        }
+    }
+
     private void toggleSubscribe(Video video) {
         if (video == null) {
             return;

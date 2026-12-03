@@ -1,11 +1,18 @@
 package com.newtube.mobile.ui.channel;
 
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.text.TextUtils;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import com.google.android.material.button.MaterialButton;
+import com.bumptech.glide.Glide;
+import com.newtube.mobile.ui.common.ChannelAvatars;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -83,6 +90,17 @@ public class MobileChannelActivity extends MobileActivity
     private TabLayout mTabs;
     private ProgressBar mProgressBar;
     private TextView mTitleView;
+    private ImageView mChannelBanner;
+    private View mChannelBannerFrame;
+    private ImageView mChannelAvatar;
+    private TextView mChannelHeaderName;
+    private TextView mChannelHandle;
+    private TextView mChannelStats;
+    private TextView mChannelBio;
+    private MaterialButton mChannelSubscribe;
+    private ImageButton mChannelMore;
+    private Video mChannelHeaderVideo;
+    private String mChannelAvatarUrl;
     /** The header holds a real channel name (from the card, or from the loaded videos). */
     private boolean mTitleFromCard;
     private ImageButton mBackButton;
@@ -133,12 +151,26 @@ public class MobileChannelActivity extends MobileActivity
         setupSwipeRefresh();
 
         mBackButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        mChannelMore.setOnClickListener(v -> {
+            if (mChannelHeaderVideo != null) {
+                VideoMenuPresenter.instance(this).showMenu(mChannelHeaderVideo);
+            }
+        });
+        mChannelBio.setOnClickListener(v -> mChannelBio.setMaxLines(mChannelBio.getMaxLines() == 2 ? 8 : 2));
+        mChannelSubscribe.setOnClickListener(v -> {
+            if (mChannelHeaderVideo != null && !TextUtils.isEmpty(mChannelHeaderVideo.channelId)) {
+                VideoMenuPresenter.instance(this).toggleSubscribeFromMobile(
+                        mChannelHeaderVideo, this::updateChannelSubscribeButton);
+            }
+        });
 
         mPresenter = ChannelPresenter.instance(this);
 
         applyChannelTitle();
 
         mPresenter.setView(this);
+        updateChannelHeader();
+        setupChannelHeaderActions();
         mPresenter.onViewInitialized();
     }
 
@@ -153,6 +185,7 @@ public class MobileChannelActivity extends MobileActivity
         String name = channel != null ? Helpers.firstNonNull(channel.getAuthor(), channel.getTitle()) : null;
         mTitleFromCard = name != null;
         mTitleView.setText(name != null ? name : getString(R.string.header_channels));
+        updateChannelHeader();
     }
 
     /** NEWTUBE: name a link-opened channel once its first videos arrive. */
@@ -170,8 +203,114 @@ public class MobileChannelActivity extends MobileActivity
         if (name != null) {
             mTitleFromCard = true;
             mTitleView.setText(name);
+            updateChannelHeader();
         }
     }
+
+    private void setupChannelHeaderActions() {
+        // The channel options menu contains the same real subscribe, block and channel actions
+        // used elsewhere in the app; the visible Subscribe button calls its native service path.
+        updateChannelSubscribeButton();
+    }
+
+    private void updateChannelHeader() {
+        if (mChannelHeaderName == null) {
+            return;
+        }
+        Video channel = mPresenter != null ? mPresenter.getChannel() : null;
+        if (channel == null) {
+            channel = new Video();
+        }
+        if (mPresenter != null && TextUtils.isEmpty(channel.channelId)) {
+            channel.channelId = mPresenter.getChannelId();
+        }
+        if (TextUtils.isEmpty(channel.author) && mTitleView != null) {
+            channel.author = mTitleView.getText().toString();
+        }
+        mChannelHeaderVideo = channel;
+        mChannelHeaderVideo.isSubscribed = channel.isSubscribed
+                || channel.belongsToSubscriptions() || channel.belongsToChannelUploads();
+
+        String name = channel.getAuthor();
+        if (TextUtils.isEmpty(name) && mTitleView != null) {
+            name = mTitleView.getText().toString();
+        }
+        mChannelHeaderName.setText(name == null ? "" : name);
+
+        String handle = channel.author != null && channel.author.startsWith("@") ? channel.author : null;
+        mChannelHandle.setText(handle == null ? "" : handle);
+        mChannelHandle.setVisibility(TextUtils.isEmpty(handle) ? View.GONE : View.VISIBLE);
+
+        if (channel.isChannel() && !TextUtils.isEmpty(channel.subscriberCount)) {
+            mChannelStats.setText(getString(R.string.mobile_channel_subscribers, channel.subscriberCount));
+            mChannelStats.setVisibility(View.VISIBLE);
+        } else {
+            mChannelStats.setVisibility(View.GONE);
+        }
+
+        if (channel.isChannel() && !TextUtils.isEmpty(channel.description)) {
+            mChannelBio.setText(channel.description);
+            mChannelBio.setVisibility(View.VISIBLE);
+        } else {
+            mChannelBio.setVisibility(View.GONE);
+        }
+
+        if (channel.isChannel() && !TextUtils.isEmpty(channel.bgImageUrl)) {
+            mChannelBannerFrame.setVisibility(View.VISIBLE);
+            Glide.with(this).load(channel.bgImageUrl).centerCrop().into(mChannelBanner);
+        } else {
+            mChannelBannerFrame.setVisibility(View.GONE);
+            mChannelBanner.setImageDrawable(null);
+        }
+
+        mChannelSubscribe.setVisibility(TextUtils.isEmpty(channel.channelId) ? View.GONE : View.VISIBLE);
+        updateChannelSubscribeButton();
+        bindChannelAvatar();
+    }
+
+    private void updateChannelSubscribeButton() {
+        if (mChannelSubscribe == null || mChannelHeaderVideo == null) {
+            return;
+        }
+        boolean subscribed = mChannelHeaderVideo.isSubscribed;
+        mChannelSubscribe.setText(getString(subscribed
+                ? R.string.mobile_channel_subscribed
+                : R.string.mobile_channel_subscribe));
+        mChannelSubscribe.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                subscribed ? 0xFF272727 : 0xFFEFE6DC));
+        mChannelSubscribe.setTextColor(subscribed ? Color.WHITE : 0xFF0F0F0F);
+    }
+
+    private void bindChannelAvatar() {
+        if (mChannelHeaderVideo == null || mChannelAvatar == null) {
+            return;
+        }
+        String url = ChannelAvatars.get(mChannelHeaderVideo);
+        if (TextUtils.isEmpty(url) && mChannelHeaderVideo.isChannel()) {
+            url = mChannelHeaderVideo.getCardImageUrl();
+        }
+        if (TextUtils.isEmpty(url)) {
+            ChannelAvatars.request(mChannelHeaderVideo);
+            mChannelAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
+            return;
+        }
+        if (url.equals(mChannelAvatarUrl)) {
+            return;
+        }
+        mChannelAvatarUrl = url;
+        Glide.with(this).load(url).circleCrop()
+                .placeholder(R.drawable.ic_watch_channel_placeholder)
+                .error(R.drawable.ic_watch_channel_placeholder)
+                .into(mChannelAvatar);
+    }
+
+    private final ChannelAvatars.Listener mChannelAvatarListener = ids -> {
+        if (mChannelHeaderVideo != null && (ids.contains(ChannelAvatars.ALL)
+                || ids.contains(mChannelHeaderVideo.channelId))) {
+            mChannelAvatarUrl = null;
+            bindChannelAvatar();
+        }
+    };
 
     private void bindViews() {
         mGrid = findViewById(R.id.mobile_channel_grid);
@@ -180,6 +319,15 @@ public class MobileChannelActivity extends MobileActivity
         mTabs = findViewById(R.id.mobile_channel_tabs);
         mProgressBar = findViewById(R.id.mobile_channel_progress);
         mTitleView = findViewById(R.id.mobile_channel_title);
+        mChannelBanner = findViewById(R.id.mobile_channel_banner);
+        mChannelBannerFrame = findViewById(R.id.mobile_channel_banner_frame);
+        mChannelAvatar = findViewById(R.id.mobile_channel_avatar);
+        mChannelHeaderName = findViewById(R.id.mobile_channel_header_name);
+        mChannelHandle = findViewById(R.id.mobile_channel_handle);
+        mChannelStats = findViewById(R.id.mobile_channel_stats);
+        mChannelBio = findViewById(R.id.mobile_channel_bio);
+        mChannelSubscribe = findViewById(R.id.mobile_channel_subscribe);
+        mChannelMore = findViewById(R.id.mobile_channel_more);
         mBackButton = findViewById(R.id.mobile_channel_back);
         mSwipe = findViewById(R.id.mobile_channel_swipe);
         mLoadState = new PageLoadState(findViewById(R.id.mobile_page_load_state), this::retryFirstPage);
@@ -465,6 +613,8 @@ public class MobileChannelActivity extends MobileActivity
         if (mPresenter != null) {
             mPresenter.onViewResumed();
         }
+        ChannelAvatars.addListener(mChannelAvatarListener);
+        updateChannelHeader();
         // Last-resumed host wins: a video opened from this channel minimizes back onto it.
         MiniPlayerBridge.registerMiniHost(this);
         if (mMiniPlayer != null) {
@@ -495,6 +645,7 @@ public class MobileChannelActivity extends MobileActivity
         if (mMiniPlayer != null) {
             mMiniPlayer.onHostPause();
         }
+        ChannelAvatars.removeListener(mChannelAvatarListener);
         super.onPause();
 
         if (mPresenter != null) {
